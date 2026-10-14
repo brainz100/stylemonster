@@ -5,6 +5,23 @@
 # 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 # 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 #
+# ─── 2026-10-14 KST · TJ 지시 (앱 푸시 점검 + 카카오톡 '나에게 보내기') ───
+#  [푸시] TTL 1h→24h · Urgency high · timeout 15s / 결과를 result_json.push 에도 기록(push_sent_at 컬럼 없어도 OK)
+#         구독 만료(404/410) 시 같은 구독의 대기 예약에서 제거 → 앱 재방문 시 자동 재구독
+#  [카카오 나에게] POST /api/kakao/me/start → 카카오 로그인(talk_message) → GET /api/kakao/callback(토큰 교환·저장)
+#         GET /api/kakao/me/status · POST /api/kakao/me/test · POST /api/kakao/me/disconnect · GET /api/notify/channels
+#         예약 notify:{kakao:true, via:'me'} → 완료 시 피드(착장 이미지 + [착장 보기]) 를 '나와의 채팅'으로 발송
+#         토큰 sm_kakao_tokens(SQL 필요) · 자동 갱신 · 탈퇴 시 연결 끊기 + 삭제
+#  [환경변수] KAKAO_REST_API_KEY · KAKAO_CLIENT_SECRET · (선택) KAKAO_REDIRECT_URI · SM_APP_BASE
+#
+# ─── 2026-10-09 KST · TJ 지시 (옷장코디 예약 결과 → 카카오 알림톡 링크) ───
+#  [신규] 생성 완료 시 결과 링크 코드(12자, 기본 7일) → result_json.share / GET /api/look/<코드> (로그인 불필요, 이메일·번호 미노출)
+#  [신규] 솔라피 알림톡 발송(_smn_notify) — 카톡 실패·미사용자는 솔라피가 문자(LMS)로 자동 대체
+#         예약 시 notify:{kakao, phone} → user_json._notify (스키마 변경 없음), 발송 후 번호 삭제·마스킹만 보관
+#         착장 생성·집계에 넘기는 user 정보에서는 _notify 제외(_smn_user_clean)
+#  [관리자] GET /api/notify/status · POST /api/notify/test {phone}
+#  [환경변수] SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_PFID / SOLAPI_TEMPLATE_ID / SOLAPI_FROM — 없으면 발송만 건너뜀
+#
 # ─── 2026-09-24 KST · TJ 지시 (회원탈퇴 · 무료횟수 재지급 방지 · 동의 기록) ───
 #  [신규 API] POST /api/user/withdraw (+ /api/user/delete 별칭) — Bearer 토큰으로 본인 확인
 #             POST /api/consent/log — 가입·재동의 기록 / GET /admin/withdrawals — 탈퇴 현황(해시만)
@@ -16720,7 +16737,15 @@ def _sm_row_to_alarm(r: dict) -> dict:
         "createdAt": r.get("created_at"), "updatedAt": r.get("updated_at"),
         # 2026-09-15 KST · TJ 지시 — 푸시 상태 (프론트 인앱 알림함·재구독 판단용)
         "hasPush": bool((r.get("push_json") or {}).get("endpoint")) if isinstance(r.get("push_json"), dict) else False,
-        "pushSentAt": r.get("push_sent_at"), "pushError": r.get("push_error") or "",
+        "pushSentAt": r.get("push_sent_at") or (((res.get("push") or {}).get("at")) if (res.get("push") or {}).get("ok") else None),
+        "pushError": r.get("push_error") or (res.get("push") or {}).get("error", "") or "",   # 2026-10-14 result_json.push 폴백
+        # 2026-10-09 KST · TJ 지시 — 카톡 알림 설정·발송 결과 + 착장 링크 (번호는 마스킹)
+        "kakao": bool(((r.get("user_json") or {}).get("_notify") or {}).get("kakao")) if isinstance(r.get("user_json"), dict) else False,
+        "kakaoTo": _smn_mask(_smn_norm_phone(((r.get("user_json") or {}).get("_notify") or {}).get("phone"))) or ((r.get("user_json") or {}).get("_notify") or {}).get("phoneMasked", "") if isinstance(r.get("user_json"), dict) else "",
+        "kakaoResult": {k: res.get("kakao", {}).get(k) for k in ("ok", "at", "error", "skipped")} if isinstance(res.get("kakao"), dict) else None,
+        "kakaoVia": (((r.get("user_json") or {}).get("_notify") or {}).get("via") or "alimtalk") if isinstance(r.get("user_json"), dict) else "",
+        "lookUrl": (_smn_link((res.get("share") or {}).get("code")) if (res.get("share") or {}).get("code") else ""),
+        "lookExpireAt": (res.get("share") or {}).get("expireAt", ""),
     }
 
 def _sm_store_insert(row: dict):
@@ -17051,8 +17076,10 @@ def _sm_send_push_ex(sub: dict, payload: dict):
     except ImportError:
         print("[SM] pywebpush 미설치 (requirements.txt 에 pywebpush 추가) → 푸시 생략", flush=True); return False, "pywebpush_not_installed"
     try:
+        # 2026-10-14 KST · TJ 지시 — TTL 1시간 → 24시간(폰이 꺼져 있다 켜져도 도착), Urgency high(절전 중에도 즉시)
         webpush(subscription_info=sub, data=json.dumps(payload, ensure_ascii=False), vapid_private_key=priv,
-                vapid_claims={"sub": email if email.startswith("mailto:") else "mailto:" + email}, ttl=3600)
+                vapid_claims={"sub": email if email.startswith("mailto:") else "mailto:" + email},
+                ttl=86400, headers={"Urgency": "high"}, timeout=15)
         return True, ""
     except WebPushException as e:
         code = getattr(getattr(e, "response", None), "status_code", None)
@@ -17065,12 +17092,39 @@ def _sm_send_push_ex(sub: dict, payload: dict):
 def _sm_send_push(sub: dict, payload: dict) -> bool:
     return _sm_send_push_ex(sub, payload)[0]
 
+_SM_PUSH_COLS_OK = {"v": True}
 def _sm_record_push(aid: str, ok: bool, err: str):
-    """push_sent_at / push_error 기록 — 컬럼이 없어도 알람 처리에는 영향 없음(별도 PATCH)"""
+    """push 결과 기록.
+       2026-10-14 KST · TJ 지시 — push_sent_at/push_error 컬럼이 없는 DB 에서도 남도록 result_json.push 에 먼저 기록.
+       컬럼 PATCH 가 한 번 실패(400)하면 이후엔 시도하지 않음(로그 소음 방지)."""
+    rec = {"ok": bool(ok), "at": _sm_iso(_sm_now_utc()), "error": "" if ok else (err or "unknown")[:300]}
     try:
-        _sm_store_update(aid, {"push_sent_at": _sm_iso(_sm_now_utc()) if ok else None, "push_error": "" if ok else (err or "unknown")[:300]})
+        row = _sm_store_get(aid) or {}
+        res = dict(row.get("result_json") or {}); res["push"] = rec
+        _sm_store_update(aid, {"result_json": res})
     except Exception as e:
-        print(f"[SM] push record fail: {e}", flush=True)
+        print(f"[SM] push record(result_json) fail: {e}", flush=True)
+    if _SM_PUSH_COLS_OK["v"]:
+        try:
+            if not _sm_store_update(aid, {"push_sent_at": rec["at"] if ok else None, "push_error": rec["error"]}):
+                _SM_PUSH_COLS_OK["v"] = False
+        except Exception as e:
+            _SM_PUSH_COLS_OK["v"] = False
+            print(f"[SM] push record fail: {e}", flush=True)
+
+def _sm_push_expire(row):
+    """[2026-10-14] 구독 만료(404/410) → 같은 구독을 쓰는 대기 중 예약에서 제거 → 앱을 열면 자동 재구독(_silentResubscribe)"""
+    try:
+        ep = ((row.get("push_json") or {}).get("endpoint") or "") if isinstance(row.get("push_json"), dict) else ""
+        if not ep:
+            return
+        n = 0
+        for r in _sm_store_list(str(row.get("email") or "")):
+            if r.get("status") == "pending" and isinstance(r.get("push_json"), dict) and r["push_json"].get("endpoint") == ep:
+                if _sm_store_update(r["id"], {"push_json": None}): n += 1
+        print(f"[SM] 만료된 푸시 구독 정리: 대기 예약 {n}건", flush=True)
+    except Exception as e:
+        print(f"[SM] push expire cleanup fail: {e}", flush=True)
 
 # ─── 2026-09-15 KST · TJ 지시 ─── 구독 갱신: 권한을 나중에 켰거나 VAPID 키 교체 후, 대기 중 알람에 새 구독을 붙임
 @app.post("/api/push/subscribe")
@@ -17117,10 +17171,26 @@ def sm_alarm_create():
         aid = _sm_uuid.uuid4().hex[:16]
         snap = {"items": items, "faceImage": p.get("faceImage") or "", "bodyType": p.get("bodyType") or "", "personalColor": p.get("personalColor")}
         snap_ref = _sm_snapshot_save(aid, snap)
+        # ─── 2026-10-09 KST · TJ 지시 ─── 카카오톡(알림톡·문자) 수신 설정 → user_json._notify (스키마 변경 없음)
+        _uj = dict(p.get("user") or {}) if isinstance(p.get("user"), dict) else {}
+        _uj.pop("_notify", None)
+        _nt = p.get("notify") if isinstance(p.get("notify"), dict) else {}
+        if _nt.get("kakao") and str(_nt.get("via") or "") == "me":
+            # 2026-10-14 KST · TJ 지시 — 카카오톡 '나에게 보내기'(무료): 카카오 연결이 돼 있어야 함
+            if not _smk_cfg():
+                return jsonify(ok=False, error="카카오톡 연결 기능이 아직 준비되지 않았어요."), 400
+            if not _smk_public_status(email).get("connected"):
+                return jsonify(ok=False, code="kakao_connect", error="카카오톡 연결이 필요해요. '카카오톡 연결하기'를 먼저 눌러주세요."), 400
+            _uj["_notify"] = {"kakao": True, "via": "me"}
+        elif _nt.get("kakao"):
+            _ph = _smn_norm_phone(_nt.get("phone"))
+            if not _ph:
+                return jsonify(ok=False, error="카카오톡 알림을 받을 휴대폰 번호를 확인해주세요 (예: 010-1234-5678)"), 400
+            _uj["_notify"] = {"kakao": True, "via": "alimtalk", "phone": _ph}
         row = {
             "id": aid, "email": email, "run_at": _sm_iso(run_at), "date_key": date_key, "time_str": time_str, "tz": tz,
             "purpose_key": str(p.get("purposeKey") or ""), "purpose_label": str(p.get("purposeLabel") or ""), "purpose_hint": str(p.get("purposeHint") or ""),
-            "user_json": p.get("user") or {}, "geo_json": p.get("geo") or {}, "lang": _norm_lang(p.get("lang")),
+            "user_json": _uj, "geo_json": p.get("geo") or {}, "lang": _norm_lang(p.get("lang")),
             "snapshot_ref": snap_ref, "push_json": p.get("pushSubscription") or None,
             "status": "pending", "result_json": None, "error": "",
             "created_at": _sm_iso(_sm_now_utc()), "updated_at": _sm_iso(_sm_now_utc()),
@@ -17185,14 +17255,14 @@ def _sm_run_alarm(row: dict):
         geo = row.get("geo_json") or {}; lat = float(geo.get("lat") or 37.5665); lon = float(geo.get("lon") or 126.978)
         lang = row.get("lang") or "ko"
         wx = _sm_weather(lat, lon, row.get("date_key"), row.get("tz"), lang, row.get("time_str"))   # 예약 시각의 시간별 예보
-        ctx = {"dateKey": row.get("date_key"), "weather": wx, "purposeLabel": row.get("purpose_label"), "purposeHint": row.get("purpose_hint"), "user": row.get("user_json") or {},
+        ctx = {"dateKey": row.get("date_key"), "weather": wx, "purposeLabel": row.get("purpose_label"), "purposeHint": row.get("purpose_hint"), "user": _smn_user_clean(row.get("user_json")),
                # [2026-09-22] 예약 위치 기준 계절 · 체형 · 퍼스널컬러
                "geo": {"lat": lat, "lon": lon}, "bodyType": snap.get("bodyType") or "", "personalColor": snap.get("personalColor") or {}}
         pick = _sm_pick_outfit(ctx, items, [], lang)
         picked = pick.get("picked") or []
         if not picked: raise RuntimeError("조합 선정 실패")
         by_id = {str(i.get("id")): i for i in items}
-        payload = {"user": row.get("user_json") or {}, "fitTarget": "my", "lang": lang, "mode": "twopiece", "source": "aicloset_alarm"}
+        payload = {"user": _smn_user_clean(row.get("user_json")), "fitTarget": "my", "lang": lang, "mode": "twopiece", "source": "aicloset_alarm"}   # 2026-10-09 알림 설정(번호) 제외
         for p in picked:
             if p["slot"] not in _SM_IMAGE_SLOTS: continue      # [2026-09-22] 소품은 이미지 슬롯이 아님 → 힌트로
             it = by_id.get(str(p["id"]));
@@ -17212,6 +17282,7 @@ def _sm_run_alarm(row: dict):
         image_url = j.get("url") or j.get("image") or ""
         if image_url and image_url.startswith("/"): image_url = base + image_url
         result = {"imageUrl": image_url, "picked": picked, "reason": pick.get("reason") or "", "temp": wx.get("temp"), "weatherText": wx.get("text") or ""}
+        if image_url: result["share"] = _smn_new_share()   # 2026-10-09 KST · TJ 지시 — 착장 결과 링크 (기본 7일)
         _sm_store_update(aid, {"status": "done", "result_json": result, "error": ""})
         # 사용량 차감 (트라이온 1회) — SM_ALARM_CHARGE=0 이면 생략
         if str(os.getenv("SM_ALARM_CHARGE", "1")).strip() not in ("0", "false", "no"):
@@ -17219,7 +17290,7 @@ def _sm_run_alarm(row: dict):
             except Exception as e: print(f"[SM] usage record fail: {e}", flush=True)
         # 관리자 'AI 이미지' 집계용 styling_logs (프론트 '지금 생성하기' 와 동일 패턴: type=aicloset, points_used=0)
         try:
-            _uj = row.get("user_json") or {}
+            _uj = _smn_user_clean(row.get("user_json"))
             http_requests.post(f"{base}/api/track/styling", json={"email": row.get("email"), "type": "aicloset", "gender": _uj.get("gender", ""), "plan": _uj.get("tier") or "FREE", "purpose": row.get("purpose_label") or "", "points_used": 0}, timeout=10)
         except Exception as e: print(f"[SM] track styling fail: {e}", flush=True)
         # 푸시
@@ -17227,6 +17298,17 @@ def _sm_run_alarm(row: dict):
         body = (f"{row.get('purpose_label') or ''} · {wx.get('temp')}° {wx.get('text')}".strip(" ·") if wx.get("temp") is not None else (row.get("purpose_label") or ""))
         _pok, _perr = _sm_send_push_ex(row.get("push_json") or {}, {"title": title, "body": body, "url": f"/app/aicloset.html?alarm={aid}", "alarmId": aid, "image": image_url})
         _sm_record_push(aid, _pok, _perr)   # 2026-09-15 KST · TJ 지시 — 발송 결과 기록
+        if not _pok and "expired" in str(_perr): _sm_push_expire(row)   # 2026-10-14 만료 구독 정리
+        # ─── 2026-10-09 KST · TJ 지시 ─── 카카오 알림톡(실패 시 문자) — 착장 보기 링크 발송 후 번호 삭제
+        try:
+            _kres = _smn_notify(row, result)
+            if _kres:
+                _cur = dict((_sm_store_get(aid) or {}).get("result_json") or result)   # push 기록 보존
+                _cur["kakao"] = _kres; result["kakao"] = _kres
+                _sm_store_update(aid, {"result_json": _cur})
+                _smn_scrub_phone(aid, row)
+        except Exception as _ke:
+            print(f"[SM] 카톡 알림 예외 {aid}: {_ke}", flush=True)
         print(f"[SM] ✅ 알람 완료 {aid} → {image_url[:80]} · push={'OK' if _pok else 'FAIL:' + _perr}", flush=True)
     except Exception as e:
         print(f"[SM] ❌ 알람 실패 {aid}: {e}", flush=True)
@@ -17237,6 +17319,9 @@ def _sm_run_alarm(row: dict):
         except Exception: pass
     # [2026-09-24 KST · TJ 지시] 생성이 끝나면(성공·실패 모두) 스냅샷 파기 — 결과 이미지는 result_json 에 별도 보관
     _sm_snapshot_delete(row.get("snapshot_ref") or "")
+    # [2026-10-09] 실패한 예약도 휴대폰 번호는 보관하지 않음
+    if ((row.get("user_json") or {}).get("_notify") or {}).get("phone") if isinstance(row.get("user_json"), dict) else False:
+        _smn_scrub_phone(aid, row)
 
 def _sm_run_due(limit: int = 3) -> int:
     n = 0
@@ -17596,6 +17681,11 @@ def _smw_purge(user, reasons=None, by="user"):
             app._usage_cache.pop(email, None)
     except Exception:
         pass
+    # 2026-10-14 — 카카오톡 연결 해제 + 토큰 삭제
+    try:
+        _smk_unlink(email); steps["kakao"] = "unlinked"
+    except Exception as e:
+        steps["kakao"] = f"err:{str(e)[:60]}"
     # Supabase Auth 계정 삭제
     auth_ok = False
     if uid:
@@ -17709,6 +17799,533 @@ def admin_withdrawals():
             "by": x.get("by") or "user", "reasons": x.get("reasons") or [], "usage": x.get("usage") or {}}
            for x in rows[:50]]
     return jsonify(ok=True, total=len(rows), recent30=recent, reasons=reasons, list=out)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 예약 결과 → 착장 링크 + 카카오 알림톡(실패 시 문자) ───
+#   [흐름] 예약 시 '카카오톡으로도 받기' + 휴대폰 번호 → user_json._notify 에 보관(DB 스키마 변경 없음)
+#          → 생성 완료 시 추측 불가 코드(12자)로 결과 링크 생성(result_json.share, 기본 7일 유효)
+#          → 솔라피 알림톡 발송(카톡 실패·미사용자는 솔라피가 문자(LMS)로 자동 대체)
+#          → 발송 후 휴대폰 번호는 행에서 삭제하고 뒷자리 마스킹 값만 남김
+#   [링크] https://stylemonster.kr/app/look.html?c=<코드>  → GET /api/look/<코드> 로 결과 조회
+#          예약 삭제·회원 탈퇴 시 행이 지워지므로 링크도 즉시 무효
+#   [환경변수] SOLAPI_API_KEY · SOLAPI_API_SECRET · SOLAPI_PFID · SOLAPI_TEMPLATE_ID · SOLAPI_FROM(등록 발신번호)
+#             (선택) SM_LOOK_LINK_BASE · SM_LOOK_LINK_DAYS(기본 7) · SM_KAKAO_NOTIFY=0 으로 끄기
+#             환경변수가 없으면 발송만 건너뛰고 링크·웹푸시는 그대로 동작
+#   [알림톡 템플릿 변수] #{고객명} #{예약일시} #{목적} #{날씨} #{만료일} #{코드}
+# ═══════════════════════════════════════════════════════════════════════════
+import secrets as _smn_secrets
+import hmac as _smn_hmac
+
+_SMN_LINK_BASE = (os.getenv("SM_LOOK_LINK_BASE") or "https://stylemonster.kr/app/look.html?c=").strip()
+try:
+    _SMN_LINK_DAYS = max(1, min(30, int(os.getenv("SM_LOOK_LINK_DAYS") or "7")))
+except Exception:
+    _SMN_LINK_DAYS = 7
+_SMN_SOLAPI_URL = "https://api.solapi.com/messages/v4/send-many/detail"
+_SMN_CODE_RE = re.compile(r"^[A-Za-z0-9_-]{10,32}$")
+_SMN_WEEK = ["월", "화", "수", "목", "금", "토", "일"]
+
+def _smn_norm_phone(v) -> str:
+    """국내 휴대폰 번호만 허용 → 숫자 11/10자리 (+82 → 0)"""
+    d = re.sub(r"\D", "", str(v or ""))
+    if d.startswith("82") and len(d) >= 11:
+        d = "0" + d[2:]
+    return d if re.match(r"^01[016789]\d{7,8}$", d) else ""
+
+def _smn_mask(p) -> str:
+    p = str(p or "")
+    return (p[:3] + "-****-" + p[-4:]) if len(p) >= 10 else ""
+
+def _smn_cfg():
+    if str(os.getenv("SM_KAKAO_NOTIFY", "1")).strip().lower() in ("0", "false", "no", "off"):
+        return None
+    c = {"key": os.getenv("SOLAPI_API_KEY", "").strip(), "secret": os.getenv("SOLAPI_API_SECRET", "").strip(),
+         "pfId": os.getenv("SOLAPI_PFID", "").strip(), "templateId": os.getenv("SOLAPI_TEMPLATE_ID", "").strip(),
+         "from": re.sub(r"\D", "", os.getenv("SOLAPI_FROM", ""))}
+    return c if all(c.values()) else None
+
+def _smn_cfg_missing():
+    names = {"SOLAPI_API_KEY": "key", "SOLAPI_API_SECRET": "secret", "SOLAPI_PFID": "pfId",
+             "SOLAPI_TEMPLATE_ID": "templateId", "SOLAPI_FROM": "from"}
+    return [n for n in names if not os.getenv(n, "").strip()]
+
+def _smn_auth_header(key, secret) -> str:
+    date = _sm_dt.datetime.now(_sm_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    salt = _smn_secrets.token_hex(32)
+    sig = _smn_hmac.new(secret.encode("utf-8"), (date + salt).encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"HMAC-SHA256 apiKey={key}, date={date}, salt={salt}, signature={sig}"
+
+def _smn_send_alimtalk(phone: str, variables: dict, cfg: dict) -> dict:
+    """솔라피 알림톡 1건 (disableSms=False → 카톡 실패 시 등록 발신번호로 문자 자동 대체)"""
+    body = {"messages": [{
+        "to": phone, "from": cfg["from"],
+        "kakaoOptions": {"pfId": cfg["pfId"], "templateId": cfg["templateId"],
+                         "variables": {f"#{{{k}}}": str(v) for k, v in variables.items()}, "disableSms": False},
+    }]}
+    try:
+        r = http_requests.post(_SMN_SOLAPI_URL, json=body, timeout=15,
+                               headers={"Authorization": _smn_auth_header(cfg["key"], cfg["secret"]),
+                                        "Content-Type": "application/json"})
+        j = r.json() if r.content else {}
+    except Exception as e:
+        return {"ok": False, "error": f"request: {str(e)[:120]}"}
+    failed = (j.get("failedMessageList") or []) if isinstance(j, dict) else []
+    if r.status_code == 200 and not failed:
+        gi = j.get("groupInfo") or {}
+        mid = ""
+        try: mid = ((j.get("messageList") or [{}])[0] or {}).get("messageId", "")
+        except Exception: pass
+        return {"ok": True, "groupId": gi.get("groupId", ""), "messageId": mid}
+    err = ""
+    if failed:
+        f0 = failed[0] or {}
+        err = f"{f0.get('statusCode', '')} {f0.get('statusMessage', '')}".strip()
+    if not err and isinstance(j, dict):
+        err = f"{j.get('errorCode', '')} {j.get('errorMessage', '')}".strip()
+    return {"ok": False, "status": r.status_code, "error": (err or (r.text or "")[:160])[:200]}
+
+def _smn_new_share(now=None) -> dict:
+    now = now or _sm_now_utc()
+    return {"code": _smn_secrets.token_urlsafe(9),   # 12자 · 72bit
+            "expireAt": _sm_iso(now + _sm_dt.timedelta(days=_SMN_LINK_DAYS))}
+
+def _smn_link(code) -> str:
+    return _SMN_LINK_BASE + str(code)
+
+def _smn_dt_label(date_key, time_str) -> str:
+    try:
+        d = _sm_dt.date.fromisoformat(str(date_key))
+        return f"{d.month}월 {d.day}일({_SMN_WEEK[d.weekday()]}) {time_str}"
+    except Exception:
+        return f"{date_key} {time_str}".strip()
+
+def _smn_expire_label(iso, tz) -> str:
+    try:
+        from zoneinfo import ZoneInfo
+        t = _sm_dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(ZoneInfo(tz or "Asia/Seoul"))
+        return f"{t.month}월 {t.day}일"
+    except Exception:
+        return f"{_SMN_LINK_DAYS}일 후"
+
+def _smn_variables(row, result, share) -> dict:
+    uj = row.get("user_json") or {}
+    name = str(uj.get("nickname") or "").strip()[:20] or "회원"
+    temp = result.get("temp")
+    wx = (f"{temp}° " if temp is not None else "") + str(result.get("weatherText") or "")
+    return {
+        "고객명": name,
+        "예약일시": _smn_dt_label(row.get("date_key"), row.get("time_str")),
+        "목적": (str(row.get("purpose_label") or "").strip() or "옷장코디")[:30],
+        "날씨": wx.strip() or "-",
+        "만료일": _smn_expire_label(share.get("expireAt"), row.get("tz")),
+        "코드": share.get("code", ""),
+    }
+
+def _smn_user_clean(uj) -> dict:
+    """착장 생성·집계용 user_json — 알림 설정(_notify: 휴대폰 번호)은 제외"""
+    return {k: v for k, v in (uj or {}).items() if k != "_notify"} if isinstance(uj, dict) else {}
+
+def _smn_notify(row, result) -> dict:
+    """생성 완료 후 알림톡 발송 — 결과는 result_json.kakao 에 기록 (번호는 마스킹 값만)"""
+    nt = ((row.get("user_json") or {}).get("_notify") or {}) if isinstance(row.get("user_json"), dict) else {}
+    if not nt.get("kakao"):
+        return {}
+    if nt.get("via") == "me":                    # 2026-10-14 — 카카오톡 나에게 보내기(무료)
+        return _smk_notify_alarm(row, result)
+    phone = _smn_norm_phone(nt.get("phone"))
+    out = {"at": _sm_iso(_sm_now_utc()), "to": _smn_mask(phone)}
+    cfg = _smn_cfg()
+    if not phone:
+        out.update(ok=False, error="휴대폰 번호 없음")
+    elif not cfg:
+        out.update(ok=False, skipped=True, error="알림톡 미설정(" + ",".join(_smn_cfg_missing()) + ")")
+    elif not (result.get("share") or {}).get("code"):
+        out.update(ok=False, error="링크 없음")
+    else:
+        out.update(_smn_send_alimtalk(phone, _smn_variables(row, result, result["share"]), cfg))
+    print(f"[SM] 카톡 알림 {row.get('id')} → {out.get('to')} {'OK' if out.get('ok') else 'FAIL ' + str(out.get('error'))}", flush=True)
+    return out
+
+def _smn_scrub_phone(aid, row):
+    """발송이 끝나면 예약 행의 휴대폰 번호 삭제 (마스킹 값만 보관) — 개인정보 최소 보관"""
+    try:
+        uj = dict(row.get("user_json") or {})
+        nt = dict(uj.get("_notify") or {})
+        if nt.get("phone"):
+            nt["phoneMasked"] = _smn_mask(_smn_norm_phone(nt.get("phone")))
+            nt.pop("phone", None)
+            uj["_notify"] = nt
+            _sm_store_update(aid, {"user_json": uj})
+            row["user_json"] = uj
+    except Exception as e:
+        print(f"[SM] phone scrub fail {aid}: {e}", flush=True)
+
+def _smn_find_by_code(code):
+    if _sm_sb_ok():
+        try:
+            r = sb_query("GET", "sm_alarms", params={"result_json->share->>code": f"eq.{code}", "select": "*", "limit": "1"})
+            if r.status_code == 200:
+                rows = r.json() or []
+                if rows:
+                    return rows[0]
+        except Exception as e:
+            print(f"[SM] look lookup error: {e}", flush=True)
+    for v in _sm_local_load().values():
+        if ((v.get("result_json") or {}).get("share") or {}).get("code") == code:
+            return v
+    return None
+
+@app.get("/api/look/<code>")
+def sm_look_get(code):
+    """착장 결과 링크 조회 (로그인 불필요 · 추측 불가 코드 · 만료/삭제 시 무효). 이메일·번호는 내보내지 않음."""
+    code = str(code or "").strip()
+    if not _SMN_CODE_RE.match(code):
+        return jsonify(ok=False, error="invalid"), 404
+    row = _smn_find_by_code(code)
+    if not row or row.get("status") != "done":
+        return jsonify(ok=False, error="not_found"), 404
+    res = row.get("result_json") or {}
+    share = res.get("share") or {}
+    try:
+        expired = _sm_dt.datetime.fromisoformat(str(share.get("expireAt")).replace("Z", "+00:00")) < _sm_now_utc()
+    except Exception:
+        expired = True
+    if expired:
+        return jsonify(ok=False, error="expired", expired=True), 410
+    resp = jsonify(ok=True, imageUrl=res.get("imageUrl", ""), dateKey=row.get("date_key"), time=row.get("time_str"),
+                   purposeLabel=row.get("purpose_label") or "", temp=res.get("temp"), weatherText=res.get("weatherText", ""),
+                   reason=res.get("reason", ""), expireAt=share.get("expireAt"), alarmId=row.get("id"),
+                   picked=[{"slot": p.get("slot"), "label": p.get("label")} for p in (res.get("picked") or [])])
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+@app.get("/api/notify/status")
+def sm_notify_status():
+    """관리자 — 알림톡 설정 상태"""
+    if not (verify_admin(request) or verify_master(request)):
+        return jsonify(ok=False, error="unauthorized"), 401
+    return jsonify(ok=True, configured=bool(_smn_cfg()), missing=_smn_cfg_missing(),
+                   enabled=str(os.getenv("SM_KAKAO_NOTIFY", "1")).strip().lower() not in ("0", "false", "no", "off"),
+                   linkBase=_SMN_LINK_BASE, linkDays=_SMN_LINK_DAYS)
+
+@app.post("/api/notify/test")
+def sm_notify_test():
+    """관리자 — 알림톡 테스트 발송 (템플릿 승인 후 실제 번호로 1건). body: {phone}"""
+    if not (verify_admin(request) or verify_master(request)):
+        return jsonify(ok=False, error="unauthorized"), 401
+    p = request.get_json(silent=True) or {}
+    phone = _smn_norm_phone(p.get("phone"))
+    if not phone:
+        return jsonify(ok=False, error="휴대폰 번호를 확인해주세요"), 400
+    cfg = _smn_cfg()
+    if not cfg:
+        return jsonify(ok=False, error="알림톡 환경변수 미설정", missing=_smn_cfg_missing()), 400
+    now = _sm_now_utc()
+    share = {"code": "test0000000", "expireAt": _sm_iso(now + _sm_dt.timedelta(days=_SMN_LINK_DAYS))}
+    row = {"user_json": {"nickname": "테스트"}, "date_key": now.date().isoformat(), "time_str": "07:30",
+           "purpose_label": "출근", "tz": "Asia/Seoul"}
+    res = _smn_send_alimtalk(phone, _smn_variables(row, {"temp": 18, "weatherText": "맑음"}, share), cfg)
+    return jsonify(ok=bool(res.get("ok")), result=res, to=_smn_mask(phone))
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 '나에게 보내기'(무료) — 옷장코디 결과를 내 카톡 '나와의 채팅'으로 ───
+#   [흐름] AI옷장 '카카오톡 연결하기' → POST /api/kakao/me/start (Supabase 토큰으로 본인 확인)
+#          → 카카오 로그인(동의항목 talk_message) → GET /api/kakao/callback (서버가 code→토큰 교환, 저장)
+#          → 앱으로 복귀(aicloset.html?kakao=connected)
+#          예약 시 notify:{kakao:true, via:'me'} → 생성 완료 시 피드 메시지(착장 이미지 + [착장 보기] 버튼) 발송
+#   [토큰] sm_kakao_tokens (Supabase, RLS · service_role 전용). 테이블이 없으면 로컬 JSON 폴백(재배포 시 유실 → SQL 실행 필요)
+#          액세스 토큰 만료 5분 전 자동 갱신, 리프레시 토큰은 남은 기간 1개월 미만일 때 카카오가 새로 발급 → 받으면 교체
+#          리프레시 토큰 만료(2개월 미사용)·연결 해제 시 상태 'expired' → 앱에서 다시 연결 안내
+#   [환경변수] KAKAO_REST_API_KEY (필수) · KAKAO_CLIENT_SECRET (클라이언트 시크릿 ON 이면 필수)
+#             (선택) KAKAO_REDIRECT_URI (기본 https://codibank-api.onrender.com/api/kakao/callback)
+#                    SM_APP_BASE (기본 https://stylemonster.kr/app)
+#   [카카오 개발자 콘솔] 카카오 로그인 ON · Redirect URI 등록 · 동의항목 '카카오톡 메시지 전송' 선택 동의
+#                       [제품 링크 관리 > 웹 도메인] https://stylemonster.kr 등록 (메시지 링크 도메인)
+# ═══════════════════════════════════════════════════════════════════════════
+import base64 as _smk_b64
+import urllib.parse as _smk_up
+
+_SMK_LOCAL = os.path.join(_UPLOAD_DIR, "sm_kakao_tokens_local.json")
+_SMK_LOCK = _smw_threading.Lock()
+_SMK_APP_BASE = (os.getenv("SM_APP_BASE") or "https://stylemonster.kr/app").rstrip("/")
+
+def _smk_cfg():
+    key = os.getenv("KAKAO_REST_API_KEY", "").strip()
+    if not key:
+        return None
+    return {"key": key, "secret": os.getenv("KAKAO_CLIENT_SECRET", "").strip(),
+            "redirect": (os.getenv("KAKAO_REDIRECT_URI") or "https://codibank-api.onrender.com/api/kakao/callback").strip()}
+
+def _smk_state_sign(email):
+    """서명된 state (저장소 불필요 · 10분 유효) — CSRF·계정 바꿔치기 방지"""
+    exp = int(time.time()) + 600
+    raw = f"{email}|{exp}|{_smn_secrets.token_hex(6)}"
+    sig = _smw_hmac.new(_SMW_SALT + b"|kakao", raw.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    return _smk_b64.urlsafe_b64encode(f"{raw}|{sig}".encode("utf-8")).decode().rstrip("=")
+
+def _smk_state_verify(state):
+    try:
+        s = str(state or "")
+        raw = _smk_b64.urlsafe_b64decode(s + "=" * (-len(s) % 4)).decode("utf-8")
+        email, exp, nonce, sig = raw.rsplit("|", 3)
+        good = _smw_hmac.new(_SMW_SALT + b"|kakao", f"{email}|{exp}|{nonce}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+        if not _smw_hmac.compare_digest(sig, good) or int(exp) < int(time.time()):
+            return None
+        return email
+    except Exception:
+        return None
+
+def _smk_bearer_user():
+    auth = str(request.headers.get("Authorization") or "")
+    tok = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    return _smw_verify_token(tok) if tok else None
+
+# ── 토큰 저장소 ──
+def _smk_get(email):
+    email = str(email or "").strip().lower()
+    if not email:
+        return None
+    try:
+        r = sb_query("GET", "sm_kakao_tokens", params={"email": f"eq.{_smw_q(email)}", "select": "*", "limit": "1"})
+        if r is not None and r.status_code == 200:
+            rows = r.json() or []
+            if rows:
+                return rows[0]
+    except Exception:
+        pass
+    with _SMK_LOCK:
+        return _smw_local_load(_SMK_LOCAL).get(email)
+
+def _smk_put(row):
+    row = dict(row); row["updated_at"] = _sm_iso(_sm_now_utc())
+    saved = False
+    try:
+        key = _smw_service_key()
+        if key:
+            hdr = supabase_admin_headers(); hdr["Prefer"] = "resolution=merge-duplicates,return=minimal"
+            r = http_requests.post(f"{supabase_url()}/rest/v1/sm_kakao_tokens", headers=hdr, json=row, timeout=10)
+            saved = r.status_code in (200, 201, 204)
+            if not saved:
+                print(f"[KAKAO] 토큰 저장 실패 {r.status_code} {(r.text or '')[:160]} → 로컬 폴백", flush=True)
+    except Exception as e:
+        print(f"[KAKAO] 토큰 저장 예외 {e} → 로컬 폴백", flush=True)
+    if not saved:
+        with _SMK_LOCK:
+            d = _smw_local_load(_SMK_LOCAL); d[row["email"]] = row; _smw_local_save(_SMK_LOCAL, d)
+    return True
+
+def _smk_delete(email):
+    email = str(email or "").strip().lower()
+    try:
+        sb_query("DELETE", "sm_kakao_tokens", params={"email": f"eq.{_smw_q(email)}"})
+    except Exception:
+        pass
+    with _SMK_LOCK:
+        d = _smw_local_load(_SMK_LOCAL)
+        if d.pop(email, None) is not None:
+            _smw_local_save(_SMK_LOCAL, d)
+
+def _smk_expired(iso, margin_sec=0):
+    try:
+        return _sm_dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00")) <= _sm_now_utc() + _sm_dt.timedelta(seconds=margin_sec)
+    except Exception:
+        return True
+
+def _smk_token_req(data):
+    cfg = _smk_cfg()
+    body = dict(data, client_id=cfg["key"])
+    if cfg["secret"]:
+        body["client_secret"] = cfg["secret"]
+    r = http_requests.post("https://kauth.kakao.com/oauth/token", data=body, timeout=10,
+                           headers={"Content-Type": "application/x-www-form-urlencoded;charset=utf-8"})
+    j = r.json() if r.content else {}
+    return r.status_code, j
+
+def _smk_access_token(email):
+    """유효한 액세스 토큰 (필요 시 갱신). 실패 시 (None, 사유)"""
+    row = _smk_get(email)
+    if not row or row.get("status") == "revoked":
+        return None, "not_connected"
+    if row.get("access_token") and not _smk_expired(row.get("access_expires_at"), 300):
+        return row["access_token"], ""
+    if not row.get("refresh_token") or _smk_expired(row.get("refresh_expires_at")):
+        row["status"] = "expired"; _smk_put(row)
+        return None, "expired"
+    if not _smk_cfg():
+        return None, "not_configured"
+    code, j = _smk_token_req({"grant_type": "refresh_token", "refresh_token": row["refresh_token"]})
+    if code != 200 or not j.get("access_token"):
+        err = str(j.get("error_code") or j.get("error") or code)
+        if err in ("KOE322", "invalid_grant") or code in (400, 401):
+            row["status"] = "expired"; _smk_put(row)
+            return None, "expired"
+        return None, f"refresh_fail:{err}"
+    now = _sm_now_utc()
+    row["access_token"] = j["access_token"]
+    row["access_expires_at"] = _sm_iso(now + _sm_dt.timedelta(seconds=int(j.get("expires_in") or 21599)))
+    if j.get("refresh_token"):    # 남은 기간 1개월 미만일 때만 재발급됨 → 있을 때만 교체
+        row["refresh_token"] = j["refresh_token"]
+        row["refresh_expires_at"] = _sm_iso(now + _sm_dt.timedelta(seconds=int(j.get("refresh_token_expires_in") or 5183999)))
+    row["status"] = "active"
+    _smk_put(row)
+    return row["access_token"], ""
+
+def _smk_feed(title, desc, image_url, link, button="착장 보기"):
+    tpl = {"object_type": "feed",
+           "content": {"title": title[:200], "description": desc[:200],
+                       "link": {"web_url": link, "mobile_web_url": link}},
+           "buttons": [{"title": button, "link": {"web_url": link, "mobile_web_url": link}}]}
+    if image_url:
+        tpl["content"].update({"image_url": image_url, "image_width": 600, "image_height": 800})
+    return tpl
+
+def _smk_send_me(email, template, _retry=True):
+    """나에게 보내기 1건 → {'ok':bool, 'error':str}"""
+    tok, why = _smk_access_token(email)
+    if not tok:
+        return {"ok": False, "error": why}
+    try:
+        r = http_requests.post("https://kapi.kakao.com/v2/api/talk/memo/default/send", timeout=10,
+                               headers={"Authorization": f"Bearer {tok}",
+                                        "Content-Type": "application/x-www-form-urlencoded;charset=utf-8"},
+                               data={"template_object": json.dumps(template, ensure_ascii=False)})
+        j = r.json() if r.content else {}
+    except Exception as e:
+        return {"ok": False, "error": f"request:{str(e)[:100]}"}
+    if r.status_code == 200 and int(j.get("result_code", -1)) == 0:
+        return {"ok": True}
+    code = j.get("code")
+    if code == -401 and _retry:      # 토큰 무효 → 강제 갱신 후 1회 재시도
+        row = _smk_get(email)
+        if row:
+            row["access_expires_at"] = _sm_iso(_sm_now_utc()); _smk_put(row)
+        return _smk_send_me(email, template, _retry=False)
+    if code == -402:                 # talk_message 동의 철회
+        row = _smk_get(email)
+        if row:
+            row["status"] = "no_scope"; _smk_put(row)
+        return {"ok": False, "error": "no_scope"}
+    return {"ok": False, "error": f"{r.status_code}:{code}:{str(j.get('msg') or '')[:80]}"}
+
+def _smk_public_status(email):
+    row = _smk_get(email)
+    if not row:
+        return {"connected": False, "status": "none"}
+    st = row.get("status") or "active"
+    if st == "active" and row.get("refresh_token") and _smk_expired(row.get("refresh_expires_at")):
+        st = "expired"
+    return {"connected": st == "active", "status": st, "connectedAt": row.get("connected_at"),
+            "refreshExpiresAt": row.get("refresh_expires_at")}
+
+@app.get("/api/notify/channels")
+def sm_notify_channels():
+    """앱이 어떤 알림 방법을 보여줄지 결정 (인증 불필요 · 비밀값 미노출)"""
+    return jsonify(ok=True, push=bool((os.getenv("VAPID_PUBLIC_KEY") or "").strip() and (os.getenv("VAPID_PRIVATE_KEY") or "").strip()),
+                   kakaoMe=bool(_smk_cfg()), alimtalk=bool(_smn_cfg()))
+
+@app.post("/api/kakao/me/start")
+def sm_kakao_start():
+    cfg = _smk_cfg()
+    if not cfg:
+        return jsonify(ok=False, error="카카오 연결이 아직 준비되지 않았어요."), 503
+    user = _smk_bearer_user()
+    if not user:
+        return jsonify(ok=False, code="login", error="로그인이 필요해요. 다시 로그인한 뒤 시도해주세요."), 401
+    email = str(user.get("email") or "").lower()
+    q = {"client_id": cfg["key"], "redirect_uri": cfg["redirect"], "response_type": "code",
+         "scope": "talk_message", "state": _smk_state_sign(email)}
+    return jsonify(ok=True, url="https://kauth.kakao.com/oauth/authorize?" + _smk_up.urlencode(q))
+
+@app.get("/api/kakao/callback")
+def sm_kakao_callback():
+    """카카오 → 서버 리다이렉트. 결과는 앱으로 다시 리다이렉트 (?kakao=connected|denied|error)"""
+    from flask import redirect as _redir
+    back = _SMK_APP_BASE + "/aicloset.html?kakao="
+    email = _smk_state_verify(request.args.get("state"))
+    if request.args.get("error"):
+        return _redir(back + ("denied" if request.args.get("error") == "access_denied" else "error"))
+    code = request.args.get("code") or ""
+    cfg = _smk_cfg()
+    if not email or not code or not cfg:
+        return _redir(back + "error")
+    try:
+        sc, j = _smk_token_req({"grant_type": "authorization_code", "redirect_uri": cfg["redirect"], "code": code})
+        if sc != 200 or not j.get("access_token"):
+            print(f"[KAKAO] 토큰 교환 실패 {sc} {str(j)[:200]}", flush=True)
+            return _redir(back + "error")
+        kid = ""
+        try:
+            me = http_requests.get("https://kapi.kakao.com/v2/user/me", headers={"Authorization": f"Bearer {j['access_token']}"}, timeout=10)
+            kid = str((me.json() or {}).get("id") or "") if me.status_code == 200 else ""
+        except Exception:
+            pass
+        now = _sm_now_utc()
+        scopes = str(j.get("scope") or "")
+        _smk_put({"email": email, "kakao_id": kid, "access_token": j["access_token"],
+                  "access_expires_at": _sm_iso(now + _sm_dt.timedelta(seconds=int(j.get("expires_in") or 21599))),
+                  "refresh_token": j.get("refresh_token") or "",
+                  "refresh_expires_at": _sm_iso(now + _sm_dt.timedelta(seconds=int(j.get("refresh_token_expires_in") or 5183999))),
+                  "scopes": scopes, "status": "active" if "talk_message" in scopes else "no_scope",
+                  "connected_at": _sm_iso(now)})
+        print(f"[KAKAO] 연결 완료 hash={_smw_hash(email)[:10]} scope={scopes}", flush=True)
+        return _redir(back + ("connected" if "talk_message" in scopes else "noscope"))
+    except Exception as e:
+        print(f"[KAKAO] callback 예외 {e}", flush=True)
+        return _redir(back + "error")
+
+@app.get("/api/kakao/me/status")
+def sm_kakao_status():
+    user = _smk_bearer_user()
+    if not user:
+        return jsonify(ok=False, code="login", error="login required"), 401
+    return jsonify(ok=True, configured=bool(_smk_cfg()), **_smk_public_status(user.get("email")))
+
+@app.post("/api/kakao/me/test")
+def sm_kakao_test():
+    user = _smk_bearer_user()
+    if not user:
+        return jsonify(ok=False, code="login", error="login required"), 401
+    tpl = _smk_feed("스타일몬스터 알림 테스트", "카카오톡 연결이 완료됐어요. 예약한 옷장코디가 완성되면 이렇게 보내드려요.",
+                    "", _SMK_APP_BASE + "/aicloset.html", button="AI옷장 열기")
+    res = _smk_send_me(user.get("email"), tpl)
+    return jsonify(ok=res["ok"], error=res.get("error", ""))
+
+@app.post("/api/kakao/me/disconnect")
+def sm_kakao_disconnect():
+    user = _smk_bearer_user()
+    if not user:
+        return jsonify(ok=False, code="login", error="login required"), 401
+    email = str(user.get("email") or "").lower()
+    _smk_unlink(email)
+    return jsonify(ok=True)
+
+def _smk_unlink(email):
+    """카카오 앱 연결 끊기(가능하면) + 토큰 삭제 — 연결 해제·회원 탈퇴 시"""
+    try:
+        tok, _ = _smk_access_token(email)
+        if tok:
+            http_requests.post("https://kapi.kakao.com/v1/user/unlink", headers={"Authorization": f"Bearer {tok}"}, timeout=10)
+    except Exception:
+        pass
+    _smk_delete(email)
+
+def _smk_notify_alarm(row, result):
+    """옷장코디 완료 → 나에게 보내기 (착장 이미지 + 링크)"""
+    share = (result or {}).get("share") or {}
+    if not share.get("code"):
+        return {"ok": False, "error": "no_link", "at": _sm_iso(_sm_now_utc())}
+    v = _smn_variables(row, result, share)
+    title = f"오늘의 옷장코디 · {v['목적']}"
+    desc = f"{v['예약일시']} · {v['날씨']}\n링크는 {v['만료일']}까지 열 수 있어요."
+    res = _smk_send_me(row.get("email"), _smk_feed(title, desc, result.get("imageUrl") or "", _smn_link(share["code"])))
+    res["at"] = _sm_iso(_sm_now_utc()); res["via"] = "me"
+    print(f"[SM] 카톡(나에게) {row.get('id')} {'OK' if res.get('ok') else 'FAIL ' + str(res.get('error'))}", flush=True)
+    return res
 # ═══════════════════════════════════════════════════════════════════════════
 
 
