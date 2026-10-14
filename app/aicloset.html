@@ -10,6 +10,14 @@
 ═══════════════════════════════════════════════════════════════════════
 📋 수정 이력 (MODIFICATION HISTORY) — 최신순
 ═══════════════════════════════════════════════════════════════════════
+─── 2026-10-14 KST · TJ 지시 (앱 푸시 점검 + 카카오톡 '나에게 보내기') ───
+  예약 화면 '앱 알림' 상태줄: 켜짐/꺼짐/차단/연결 끊김/아이폰 홈화면 안내/카톡·인앱 브라우저 안내 + [알림 켜기·다시 연결]
+  '카카오톡으로도 받기' → 받는 방법 선택: 내 카카오톡(무료, 카카오 연결 1회) / 알림톡·문자(번호)
+     서버 /api/notify/channels 에 준비된 방법만 노출 · 카카오 연결 상태·테스트·해제 · 로그인 복귀(?kakao=) 처리
+─── 2026-10-09 KST · TJ 지시 (옷장코디 결과 카카오톡 링크) ───
+  예약 화면에 '카카오톡으로도 받기' 토글 + 휴대폰 번호 (이 기기에 기억 · 프로필 휴대폰 번호로 저장)
+  → 예약 요청에 notify:{kakao, phone} 전달. 완성 시 서버가 알림톡(카톡 미사용 시 문자)으로 look.html 링크 발송
+  예약 목록에 '카톡으로도 받아요 / 카톡 전송됨 / 실패' 표시
 ─── 2026-09-24 KST · TJ 지시 (신체데이터 고지) ───
   '지금 생성' · '옷장코디 예약' 버튼 아래 1줄 고지 추가 (예약 스냅샷은 생성·취소 시 서버에서 파기)
 ─── 2026-09-22 KST · TJ 지시 (카테고리 개편 v2) ───
@@ -1445,6 +1453,43 @@ main.pb-32{padding-bottom:10px !important;}   /* 2026-09-15 KST · TJ 지시 —
 .sm-inbox .sm-inbox-t{flex:1;min-width:0;} .sm-inbox .sm-inbox-t b{color:#97FEED;}
 .sm-inbox button{flex:none;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px;background:#97FEED;color:#0B666A;cursor:pointer;}
 .sm-inbox .sm-inbox-x{background:transparent;color:rgba(255,255,255,.6);padding:4px;font-size:18px;line-height:1;}
+/* ─── 2026-10-09 KST · TJ 지시 ─── 카카오톡(알림톡·문자)으로도 받기 */
+.sm-kakao{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(254,229,0,.06);border:1px solid rgba(254,229,0,.22);}
+.sm-kakao-row{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.sm-kakao-ic{flex-shrink:0;width:30px;height:30px;border-radius:10px;background:#FEE500;color:#191919;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.sm-kakao-t{flex:1;display:flex;flex-direction:column;gap:2px;}
+.sm-kakao-t b{font-size:13.5px;font-weight:800;color:#fff;}
+.sm-kakao-t small{font-size:11px;line-height:1.45;color:rgba(255,255,255,.55);}
+.sm-switch{appearance:none;-webkit-appearance:none;flex-shrink:0;width:44px;height:26px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;transition:background .2s;}
+.sm-switch::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;}
+.sm-switch:checked{background:#35A29F;}.sm-switch:checked::after{transform:translateX(18px);}
+.sm-kakao-phone{margin-top:10px;}
+.sm-kakao-phone input{width:100%;background:rgba(255,255,255,.07);border:1.5px solid rgba(151,254,237,.25);border-radius:12px;color:#fff;font-size:15px;font-weight:700;padding:11px 14px;outline:none;font-family:inherit;letter-spacing:.02em;}
+.sm-kakao-phone input:focus{border-color:#97FEED;}
+.sm-kakao-phone input.err{border-color:#ff8a8a;}
+.sm-kakao-note{margin-top:6px;font-size:10.5px;line-height:1.5;color:rgba(255,255,255,.42);}
+/* ─── 2026-10-14 KST · TJ 지시 ─── 카카오 받기 방법 · 연결 상태 · 앱 알림 상태 */
+#smAlarmSection .hidden{display:none !important;}
+.sm-kk-methods{display:flex;flex-direction:column;gap:6px;margin-top:10px;}
+.sm-kk-m{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);cursor:pointer;}
+.sm-kk-m:has(input:checked){border-color:#FEE500;background:rgba(254,229,0,.08);}
+.sm-kk-m input{margin-top:3px;accent-color:#FEE500;flex-shrink:0;}
+.sm-kk-m b{font-size:13px;color:#fff;font-weight:800;}
+.sm-kk-m em{font-style:normal;font-size:10.5px;font-weight:800;color:#191919;background:#FEE500;border-radius:6px;padding:1px 6px;margin-left:4px;}
+.sm-kk-m small{display:block;font-size:11px;line-height:1.45;color:rgba(255,255,255,.55);margin-top:2px;}
+.sm-kk-panel{margin-top:10px;}
+.sm-kk-st{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:rgba(255,255,255,.85);}
+.sm-kk-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3);}
+.sm-kk-dot.on{background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18);}
+.sm-kk-dot.warn{background:#fbbf24;}.sm-kk-dot.off{background:#f87171;}
+.sm-kk-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;}
+.sm-kk-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:11px;border:1.5px solid rgba(151,254,237,.35);background:rgba(151,254,237,.08);color:#97FEED;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;}
+.sm-kk-btn.kakao{background:#FEE500;border-color:#FEE500;color:#191919;}
+.sm-kk-btn:disabled{opacity:.5;cursor:default;}
+.sm-kk-link{background:none;border:0;color:rgba(255,255,255,.5);font-size:11.5px;text-decoration:underline;cursor:pointer;font-family:inherit;}
+.sm-push-row{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);}
+.sm-push-txt{flex:1;font-size:12px;line-height:1.45;color:rgba(255,255,255,.78);}
+.sm-push-act{padding:7px 11px;font-size:12px;flex-shrink:0;}
 .sm-push-test{display:block;margin:6px auto 0;background:none;border:0;font-size:11px;color:rgba(151,254,237,.7);text-decoration:underline;cursor:pointer;}
 .sm-alarm-done{margin-top:12px;padding:14px;border-radius:14px;background:rgba(151,254,237,.12);border:1.5px solid rgba(151,254,237,.45);color:#fff;font-size:12.5px;line-height:1.6;}
 .sm-alarm-done b{color:#97FEED;font-weight:900;}
@@ -1924,6 +1969,35 @@ main.pb-32{padding-bottom:10px !important;}   /* 2026-09-15 KST · TJ 지시 —
         <div class="sm-ae-row"><span class="material-symbols-outlined">face</span><span data-i18n="내 얼굴·키·몸무게·체형이 적용된 입은 모습으로 받아요">내 얼굴·키·몸무게·체형이 적용된 입은 모습으로 받아요</span></div>
         <div class="sm-ae-row"><span class="material-symbols-outlined">toll</span><span data-i18n="트라이온·옷장코디 횟수는 알림 생성 시점에 1회 차감돼요">트라이온·옷장코디 횟수는 알림 생성 시점에 1회 차감돼요</span></div>
       </div>
+      <!-- ─── 2026-10-09 / 2026-10-14 KST · TJ 지시 ─── 카카오톡으로도 받기
+           · 내 카카오톡으로 받기(무료, '나에게 보내기' — 카카오 연결 1회)  · 알림톡·문자(유료, 휴대폰 번호)
+           · 서버(/api/notify/channels)에 준비된 방법만 보여줌. 둘 다 없으면 박스 전체 숨김 -->
+      <div class="sm-kakao hidden" id="smKakaoBox">
+        <label class="sm-kakao-row" for="smKakaoOn">
+          <span class="sm-kakao-ic">💬</span>
+          <span class="sm-kakao-t"><b data-i18n="카카오톡으로도 받기">카카오톡으로도 받기</b><small id="smKakaoSub" data-i18n="완성된 착장을 카카오톡으로도 보내드려요">완성된 착장을 카카오톡으로도 보내드려요</small></span>
+          <input type="checkbox" id="smKakaoOn" class="sm-switch"/>
+        </label>
+        <div id="smKakaoBody" class="hidden">
+          <div class="sm-kk-methods" id="smKakaoMethods">
+            <label class="sm-kk-m hidden" id="smKkMeRow"><input type="radio" name="smKkVia" value="me"/><span><b data-i18n="내 카카오톡으로 받기">내 카카오톡으로 받기</b> <em data-i18n="무료">무료</em><small data-i18n="착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요">착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요</small></span></label>
+            <label class="sm-kk-m hidden" id="smKkAtRow"><input type="radio" name="smKkVia" value="alimtalk"/><span><b data-i18n="알림톡·문자로 받기">알림톡·문자로 받기</b><small data-i18n="스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요">스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요</small></span></label>
+          </div>
+          <div id="smKkMePanel" class="sm-kk-panel hidden">
+            <div class="sm-kk-st"><span class="sm-kk-dot" id="smKkDot"></span><span id="smKkState">연결 상태 확인 중…</span></div>
+            <div class="sm-kk-btns">
+              <button type="button" id="smKkConnect" class="sm-kk-btn kakao hidden"><span class="sm-kk-k">💬</span><span id="smKkConnectLabel">카카오톡 연결하기</span></button>
+              <button type="button" id="smKkTest" class="sm-kk-btn hidden" data-i18n="테스트 보내기">테스트 보내기</button>
+              <button type="button" id="smKkDisconnect" class="sm-kk-link hidden" data-i18n="연결 해제">연결 해제</button>
+            </div>
+            <p class="sm-kakao-note" data-i18n="연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.">연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.</p>
+          </div>
+          <div id="smKakaoPhoneWrap" class="sm-kakao-phone hidden">
+            <input id="smKakaoPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678"/>
+            <p class="sm-kakao-note" data-i18n="입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.">입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.</p>
+          </div>
+        </div>
+      </div>
       <button id="smAlarmBtn" type="button" class="sm-btn sm-btn-secondary mt-4" disabled>
         <span class="material-symbols-outlined" style="font-size:20px;">alarm_add</span>
         <span id="smAlarmBtnLabel" data-i18n="옷장코디 예약하기">옷장코디 예약하기</span>
@@ -1932,7 +2006,13 @@ main.pb-32{padding-bottom:10px !important;}   /* 2026-09-15 KST · TJ 지시 —
       <!-- ─── 2026-09-24 KST · TJ 지시 ─── 예약 시 서버 보관 고지 (생성 완료·취소 시 파기) -->
       <p class="sm-privacy-note mt-1 text-center" style="font-size:10.5px;line-height:1.5;color:rgba(255,255,255,.4);" data-i18n="예약하면 그 시각 착장을 만들기 위해 얼굴 사진과 옷장 이미지가 서버에 보관되며, 생성이 끝나거나 예약을 취소하면 삭제돼요.">예약하면 그 시각 착장을 만들기 위해 얼굴 사진과 옷장 이미지가 서버에 보관되며, 생성이 끝나거나 예약을 취소하면 삭제돼요.</p>
       <div id="smAlarmDone" class="sm-alarm-done hidden"></div>
-      <button id="smPushTestBtn" type="button" class="sm-push-test" data-i18n="알림이 잘 오는지 테스트">알림이 잘 오는지 테스트</button>
+      <!-- ─── 2026-10-14 KST · TJ 지시 ─── 앱 알림(웹푸시) 상태 + 바로 켜기 · 인앱 브라우저/아이폰 안내 -->
+      <div class="sm-push-row" id="smPushRow">
+        <span class="sm-kk-dot" id="smPushDot"></span>
+        <span class="sm-push-txt" id="smPushState">앱 알림 확인 중…</span>
+        <button type="button" id="smPushAction" class="sm-kk-btn sm-push-act hidden"></button>
+      </div>
+      <button id="smPushTestBtn" type="button" class="sm-push-test hidden" data-i18n="알림이 잘 오는지 테스트">알림이 잘 오는지 테스트</button>
 <div id="smAlarmListWrap" class="mt-7 hidden">
       <div class="flex items-center justify-between mb-2">
         <h3 class="text-[14px] font-bold text-white" data-i18n="예약된 코디 알람">예약된 코디 알람</h3>
@@ -8519,10 +8599,10 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
       const p = await ensurePush();
       if(!p.subscription){ alert(_pushReasonText(p)); return; }
       const j = await _postJson('/api/push/test', { email: _email(), subscription: p.subscription, lang: _isFor() ? 'en' : 'ko' }, 30000);
-      if(j && j.ok) alert(_T('테스트 알림을 보냈어요. 상단 알림을 확인해주세요. (안 보이면 폰 설정 → 앱 → 브라우저 → 알림 확인)', 'Test notification sent — check your notification tray.'));
+      if(j && j.ok){ alert(_T('테스트 알림을 보냈어요. 상단 알림을 확인해주세요. (안 보이면 폰 설정 → 앱 → 브라우저 → 알림 확인)', 'Test notification sent — check your notification tray.')); _pushSubscribeServer(p.subscription); }
       else alert(_T('서버에서 발송에 실패했어요: ', 'Server failed to send: ') + ((j && j.error) || ''));
     }catch(e){ alert(_T('테스트 실패: ','Test failed: ') + _friendlyErr(e)); }
-    finally{ if(btn) btn.disabled = false; }
+    finally{ if(btn) btn.disabled = false; try{ pushStatusRefresh(); }catch(_){} }
   }
   // 페이지 로드 시 조용한 재구독: 권한이 이미 허용돼 있고 대기 중 알람에 구독이 없으면(또는 키 교체) 서버에 갱신
   async function _silentResubscribe(){
@@ -8539,9 +8619,207 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
   }
 
   // ── 알람 예약 ──
+  // ─── 2026-10-09 KST · TJ 지시 ─── 카카오톡으로도 받기 (토글·번호는 이 기기에 기억, 번호는 프로필 휴대폰 번호와 공유)
+  const KAKAO_KEY = () => 'cb_sm_kakao_' + _email();
+  function _normPhone(v){ let d = String(v||'').replace(/\D/g, ''); if(d.indexOf('82') === 0 && d.length >= 11) d = '0' + d.slice(2); return /^01[016789]\d{7,8}$/.test(d) ? d : ''; }
+  function _fmtPhone(d){ d = String(d||'').replace(/\D/g, '').slice(0, 11); if(d.length < 4) return d; if(d.length < 8) return d.slice(0,3) + '-' + d.slice(3); return d.slice(0,3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4); }
+  // ─── 2026-10-14 KST · TJ 지시 ─── 알림 채널(서버 준비 상태) · 카카오 '나에게 보내기' 연결 · 알림톡
+  const CH = { push:true, kakaoMe:false, alimtalk:false, loaded:false };
+  const KK = { status:'unknown' };     // connected | none | expired | no_scope | login | error | unknown
+  async function loadChannels(){
+    try{ const j = await _getJson('/api/notify/channels'); CH.push = !!(j && j.push); CH.kakaoMe = !!(j && j.kakaoMe); CH.alimtalk = !!(j && j.alimtalk); }
+    catch(_){ /* 서버가 구버전이면: 알림톡 UI 만 기존처럼 */ CH.alimtalk = true; }
+    CH.loaded = true;
+  }
+  async function _authJson(path, opts){
+    opts = opts || {};
+    let tok = '';
+    try{ tok = (window.CodiBankConsent && CodiBankConsent.token) ? await CodiBankConsent.token() : ''; }catch(_){}
+    if(!tok) return { status:401, json:{ ok:false, code:'login' } };
+    const r = await fetch(_base() + path, { method: opts.method || 'GET', headers: Object.assign({ 'Authorization':'Bearer ' + tok }, opts.body ? { 'Content-Type':'application/json' } : {}), body: opts.body ? JSON.stringify(opts.body) : undefined });
+    let j = {}; try{ j = await r.json(); }catch(_){}
+    return { status: r.status, json: j };
+  }
+  function _kkSaved(){ try{ return JSON.parse(localStorage.getItem(KAKAO_KEY()) || '{}') || {}; }catch(_){ return {}; } }
+  function _kkSave(){
+    const on = $('smKakaoOn'), ph = $('smKakaoPhone');
+    try{ localStorage.setItem(KAKAO_KEY(), JSON.stringify({ on: !!(on && on.checked), via: _kkVia(), phone: _normPhone(ph && ph.value) || '' })); }catch(_){}
+  }
+  function _kkVia(){
+    const r = document.querySelector('input[name="smKkVia"]:checked');
+    if(r) return r.value;
+    return CH.kakaoMe ? 'me' : 'alimtalk';
+  }
+  function kakaoRender(){
+    const box = $('smKakaoBox'), on = $('smKakaoOn'), body = $('smKakaoBody'); if(!box || !on) return;
+    const any = CH.kakaoMe || CH.alimtalk;
+    box.classList.toggle('hidden', !any);
+    if(!any) return;
+    $('smKkMeRow').classList.toggle('hidden', !CH.kakaoMe);
+    $('smKkAtRow').classList.toggle('hidden', !CH.alimtalk);
+    $('smKakaoMethods').classList.toggle('hidden', !(CH.kakaoMe && CH.alimtalk));   // 방법이 하나면 선택지 숨김
+    const sub = $('smKakaoSub');
+    if(sub) sub.textContent = (CH.kakaoMe && !CH.alimtalk) ? _T('완성된 착장 이미지를 내 카카오톡으로 보내드려요 (무료)', 'We send the finished outfit to your own KakaoTalk (free)')
+                           : (!CH.kakaoMe && CH.alimtalk) ? _T('완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요', 'We send the outfit link via KakaoTalk AlimTalk (or SMS)')
+                           : _T('완성된 착장을 카카오톡으로도 보내드려요', 'We also send the finished outfit to KakaoTalk');
+    body.classList.toggle('hidden', !on.checked);
+    const via = _kkVia();
+    $('smKkMePanel').classList.toggle('hidden', !(on.checked && via === 'me'));
+    $('smKakaoPhoneWrap').classList.toggle('hidden', !(on.checked && via === 'alimtalk'));
+    // 연결 상태
+    const st = $('smKkState'), dot = $('smKkDot'), cb = $('smKkConnect'), cl = $('smKkConnectLabel'), tb = $('smKkTest'), db = $('smKkDisconnect');
+    const S = {
+      connected: [_T('카카오톡 연결됨 · 완성되면 나와의 채팅으로 보내드려요','Connected · sent to your own chat'), 'on', false],
+      none:      [_T('아직 카카오톡이 연결되지 않았어요','KakaoTalk is not connected yet'), '', true],
+      expired:   [_T('연결이 만료됐어요 (2개월 미사용 등) · 다시 연결해주세요','Connection expired · please reconnect'), 'warn', true],
+      no_scope:  [_T("'카카오톡 메시지 전송' 동의가 꺼져 있어요 · 다시 연결해 동의해주세요","Message permission is off · reconnect and allow it"), 'warn', true],
+      login:     [_T('로그인 확인이 필요해요 · 다시 로그인해주세요','Please sign in again'), 'off', false],
+      error:     [_T('연결 상태를 확인하지 못했어요','Could not check the connection'), 'off', true],
+      unknown:   [_T('연결 상태 확인 중…','Checking…'), '', false],
+    }[KK.status] || [KK.status, '', true];
+    if(st) st.textContent = S[0];
+    if(dot) dot.className = 'sm-kk-dot' + (S[1] ? ' ' + S[1] : '');
+    if(cb){ cb.classList.toggle('hidden', !S[2]); if(cl) cl.textContent = (KK.status === 'none') ? _T('카카오톡 연결하기','Connect KakaoTalk') : _T('다시 연결하기','Reconnect'); }
+    if(tb) tb.classList.toggle('hidden', KK.status !== 'connected');
+    if(db) db.classList.toggle('hidden', !(KK.status === 'connected' || KK.status === 'expired' || KK.status === 'no_scope'));
+  }
+  async function kakaoMeRefresh(){
+    if(!CH.kakaoMe) return;
+    KK.status = 'unknown'; kakaoRender();
+    try{
+      const r = await _authJson('/api/kakao/me/status');
+      if(r.status === 401) KK.status = 'login';
+      else if(r.json && r.json.ok) KK.status = r.json.connected ? 'connected' : (r.json.status && r.json.status !== 'active' ? r.json.status : 'none');
+      else KK.status = 'error';
+    }catch(_){ KK.status = 'error'; }
+    kakaoRender();
+  }
+  async function kakaoConnect(){
+    const btn = $('smKkConnect'); if(btn) btn.disabled = true;
+    try{
+      const on = $('smKakaoOn'); if(on) on.checked = true;
+      const me = document.querySelector('input[name="smKkVia"][value="me"]'); if(me) me.checked = true;
+      _kkSave();
+      const r = await _authJson('/api/kakao/me/start', { method:'POST' });
+      if(r.json && r.json.url){ location.href = r.json.url; return; }
+      alert(r.status === 401 ? _T('로그인이 만료됐어요. 다시 로그인한 뒤 연결해주세요.','Please sign in again.') : ((r.json && r.json.error) || _T('카카오 연결을 시작하지 못했어요.','Could not start KakaoTalk connection.')));
+    }catch(e){ alert(_T('카카오 연결 실패: ','KakaoTalk connection failed: ') + _friendlyErr(e)); }
+    finally{ if(btn) btn.disabled = false; }
+  }
+  async function kakaoTest(){
+    const btn = $('smKkTest'); if(btn) btn.disabled = true;
+    try{
+      const r = await _authJson('/api/kakao/me/test', { method:'POST' });
+      if(r.json && r.json.ok) alert(_T("테스트 메시지를 보냈어요. 카카오톡 '나와의 채팅'을 확인해주세요.", "Test sent. Check your own chat in KakaoTalk."));
+      else{
+        const e = (r.json && r.json.error) || '';
+        if(e === 'expired' || e === 'no_scope' || e === 'not_connected'){ KK.status = e === 'not_connected' ? 'none' : e; kakaoRender(); }
+        alert(_T('보내지 못했어요: ','Failed: ') + ({ expired:_T('연결 만료 — 다시 연결해주세요','expired — reconnect'), no_scope:_T('메시지 전송 동의가 꺼져 있어요','message permission off'), not_connected:_T('연결 안 됨','not connected') }[e] || e));
+      }
+    }catch(e){ alert(_T('테스트 실패: ','Test failed: ') + _friendlyErr(e)); }
+    finally{ if(btn) btn.disabled = false; }
+  }
+  async function kakaoDisconnect(){
+    if(!confirm(_T('카카오톡 연결을 해제할까요? 이후 예약은 카카오톡으로 보내지 않아요.','Disconnect KakaoTalk?'))) return;
+    try{ await _authJson('/api/kakao/me/disconnect', { method:'POST' }); }catch(_){}
+    KK.status = 'none'; kakaoRender();
+  }
+  // 카카오 로그인 후 돌아왔을 때 (?kakao=connected|denied|noscope|error)
+  function kakaoHandleReturn(){
+    let v = ''; try{ v = new URLSearchParams(location.search).get('kakao') || ''; }catch(_){}
+    if(!v) return;
+    try{ const u = new URL(location.href); u.searchParams.delete('kakao'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }catch(_){}
+    try{ setTab('styling', { silent:true }); setMode('alarm'); }catch(_){}
+    setTimeout(() => {
+      const msg = { connected:_T("카카오톡이 연결됐어요! 예약한 착장이 완성되면 '나와의 채팅'으로 보내드려요.", 'KakaoTalk connected!'),
+                    denied:_T('카카오 연결을 취소했어요.','Connection canceled.'),
+                    noscope:_T("'카카오톡 메시지 전송'에 동의해야 보내드릴 수 있어요. 다시 연결해 동의해주세요.", 'Please allow message sending.'),
+                    error:_T('카카오 연결 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.','Something went wrong. Please try again.') }[v];
+      if(msg) alert(msg);
+      try{ $('smKakaoBox').scrollIntoView({ behavior:'smooth', block:'center' }); }catch(_){}
+    }, 600);
+  }
+  async function kakaoInit(){
+    const on = $('smKakaoOn'), ph = $('smKakaoPhone'); if(!on || !ph) return;
+    await loadChannels();
+    const saved = _kkSaved();
+    const prof = _normPhone((_freshUser() || {}).phone);
+    on.checked = !!saved.on;
+    ph.value = _fmtPhone(saved.phone || prof || '');
+    const want = (saved.via === 'alimtalk' && CH.alimtalk) ? 'alimtalk' : (CH.kakaoMe ? 'me' : 'alimtalk');
+    const r = document.querySelector(`input[name="smKkVia"][value="${want}"]`); if(r) r.checked = true;
+    on.addEventListener('change', () => { _kkSave(); kakaoRender(); if(on.checked && _kkVia() === 'alimtalk' && !_normPhone(ph.value)) setTimeout(() => ph.focus(), 50); });
+    document.querySelectorAll('input[name="smKkVia"]').forEach(x => x.addEventListener('change', () => { _kkSave(); kakaoRender(); }));
+    ph.addEventListener('input', () => { ph.value = _fmtPhone(ph.value); ph.classList.remove('err'); _kkSave(); });
+    $('smKkConnect') && $('smKkConnect').addEventListener('click', kakaoConnect);
+    $('smKkTest') && $('smKkTest').addEventListener('click', kakaoTest);
+    $('smKkDisconnect') && $('smKkDisconnect').addEventListener('click', kakaoDisconnect);
+    kakaoRender();
+    if(CH.kakaoMe && _email()) kakaoMeRefresh();
+    kakaoHandleReturn();
+  }
+  function kakaoSetting(){
+    const on = $('smKakaoOn'), ph = $('smKakaoPhone'), box = $('smKakaoBox');
+    if(!on || !on.checked || (box && box.classList.contains('hidden'))) return { kakao:false };
+    if(_kkVia() === 'me'){
+      return KK.status === 'connected' ? { kakao:true, via:'me' } : { kakao:true, via:'me', invalid:true, reason:'connect' };
+    }
+    const phone = _normPhone(ph && ph.value);
+    return phone ? { kakao:true, via:'alimtalk', phone } : { kakao:true, via:'alimtalk', phone:'', invalid:true, reason:'phone' };
+  }
+
+  // ─── 2026-10-14 KST · TJ 지시 ─── 앱 알림(웹푸시) 상태 표시 + 바로 켜기
+  function _inAppBrowser(){
+    const ua = navigator.userAgent || '';
+    if(/KAKAOTALK/i.test(ua)) return 'kakao';
+    if(/NAVER\(inapp|; NAVER/i.test(ua)) return 'naver';
+    if(/Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp/i.test(ua)) return 'other';
+    return '';
+  }
+  async function _pushSubscribeServer(sub){
+    try{ await _postJson('/api/push/subscribe', { email: _email(), subscription: sub }, 30000); try{ localStorage.setItem('cb_sm_pushep_' + _email(), sub.endpoint); }catch(_){} }catch(_){}
+  }
+  async function pushStatusRefresh(){
+    const st = $('smPushState'), act = $('smPushAction'), dot = $('smPushDot'), test = $('smPushTestBtn'); if(!st || !act) return;
+    const set = (text, kind, label, fn, showTest) => {
+      st.textContent = text; if(dot) dot.className = 'sm-kk-dot' + (kind ? ' ' + kind : '');
+      act.classList.toggle('hidden', !label); act.textContent = label || ''; act.onclick = fn || null;
+      if(test) test.classList.toggle('hidden', !showTest);
+    };
+    if(CH.loaded && !CH.push) return set(_T('앱 알림은 준비 중이에요. 결과는 아래 예약 목록에서 볼 수 있어요.','App notifications are not ready yet.'), 'warn');
+    const iab = _inAppBrowser();
+    if(iab) return set(iab === 'kakao' ? _T('카카오톡 안에서 열린 화면이라 앱 알림을 받을 수 없어요.','Opened inside KakaoTalk — app notifications are unavailable here.')
+                                       : _T('앱 안 브라우저라 알림을 받을 수 없어요. Chrome·Safari 로 열어주세요.','In-app browser — open in Chrome or Safari.'), 'warn',
+                       iab === 'kakao' ? _T('다른 브라우저로 열기','Open in browser') : _T('링크 복사','Copy link'),
+                       () => { if(iab === 'kakao'){ location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
+                               else { try{ navigator.clipboard.writeText(location.href); alert(_T('링크를 복사했어요. Chrome 이나 Safari 에 붙여넣어 열어주세요.','Link copied.')); }catch(_){} } });
+    if(!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)){
+      const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      return set(ios ? _T('아이폰은 홈 화면에 추가한 앱에서 알림을 받을 수 있어요.','On iPhone, notifications work from the Home Screen app.') : _T('이 브라우저는 앱 알림을 지원하지 않아요.','This browser does not support notifications.'), 'warn',
+                 ios ? _T('방법 보기','How') : '', () => alert(_pushReasonText({ reason:'unsupported' })));
+    }
+    const perm = Notification.permission;
+    if(perm === 'denied') return set(_T('앱 알림이 차단돼 있어요.','Notifications are blocked.'), 'off', _T('해제 방법','How to fix'), () => alert(_pushReasonText({ reason:'denied' })));
+    const turnOn = async () => {
+      act.disabled = true;
+      try{
+        const p = await ensurePush();
+        if(p.subscription){ await _pushSubscribeServer(p.subscription); try{ loadAlarms(); }catch(_){} }
+        else alert(_pushReasonText(p));
+      }finally{ act.disabled = false; pushStatusRefresh(); }
+    };
+    if(perm !== 'granted') return set(_T('앱 알림이 꺼져 있어요. 켜면 완성되자마자 알려드려요.','App notifications are off.'), '', _T('알림 켜기','Turn on'), turnOn);
+    let sub = null;
+    try{ const reg = await navigator.serviceWorker.getRegistration('/'); sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null; }catch(_){}
+    if(!sub) return set(_T('앱 알림 연결이 끊겼어요.','Notification connection lost.'), 'warn', _T('다시 연결','Reconnect'), turnOn);
+    set(_T('앱 알림 켜짐 · 완성되면 바로 알려드려요','App notifications on'), 'on', '', null, true);
+  }
   async function scheduleAlarm(){
     if(ST.busy) return;
     const em = _email(); if(!em){ alert(_T('로그인이 필요해요.','Please sign in.')); return; }
+    const _notify = kakaoSetting();
+    if(_notify.invalid && _notify.reason === 'connect'){ try{ $('smKakaoBox').scrollIntoView({ behavior:'smooth', block:'center' }); }catch(_){} alert(_T("내 카카오톡으로 받으려면 '카카오톡 연결하기'를 먼저 눌러주세요.", "Connect KakaoTalk first.")); return; }
+    if(_notify.invalid){ const ph = $('smKakaoPhone'); if(ph){ ph.classList.add('err'); ph.focus(); } alert(_T('카카오톡으로 받을 휴대폰 번호를 확인해주세요. (예: 010-1234-5678)','Please check the mobile number for KakaoTalk.')); return; }
     const dk = dateKey(); const time = String(($('smAlarmTime')||{}).value || '07:30');
     const when = new Date(dk + 'T' + time + ':00');
     if(!(when instanceof Date) || isNaN(when.getTime())){ alert(_T('날짜/시각을 확인해주세요.','Check the date/time.')); return; }
@@ -8575,13 +8853,27 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
         user: userProfile(), geo: geo(), lang: _isFor() ? 'en' : 'ko',
         bodyType: (_freshUser().bodyType) || '', personalColor: (_freshUser().personalColor) || null,
         faceImage: face || '', items, pushSubscription: push.subscription, pushStatus: push.reason,
+        notify: !_notify.kakao ? { kakao: false } : (_notify.via === 'me' ? { kakao: true, via: 'me' } : { kakao: true, via: 'alimtalk', phone: _notify.phone }),   // 2026-10-09 · 10-14 KST · TJ 지시
       }, 180000);
+      // 번호를 프로필 휴대폰 번호로도 저장 (다음 예약 때 자동 입력)
+      if(_notify.kakao && _notify.phone && _normPhone((_freshUser() || {}).phone) !== _notify.phone){
+        try{ if(CodiBank.updateUserProfile) CodiBank.updateUserProfile(em, { phone: _notify.phone }); }catch(_){}
+      }
       await loadAlarms();
       const done = $('smAlarmDone');
       if(done){
         done.innerHTML = push.subscription
           ? _T(`<b>${dk} ${time}</b> · ${escS(purposeLabel())}<br>그 시각의 실제 날씨와 내 체형 데이터로 착장을 만들어 <b>알림</b>을 보내드릴게요.`, `<b>${dk} ${time}</b> · ${escS(purposeLabel())}<br>We'll generate with that hour's weather and your body data, then <b>notify</b> you.`)
           : `<b>${dk} ${time}</b> · ${escS(purposeLabel())}<br>` + _T('예약은 됐지만 <b>알림은 보낼 수 없어요.</b> ', 'Scheduled, but <b>push cannot be sent.</b> ') + escS(_pushReasonText(push)) + '<br>' + _T('앱을 열면 완성된 착장을 바로 보여드려요.', 'Open the app to see the finished outfit.');   // 2026-09-15 KST · TJ 지시 — 사유별 안내
+        if(_notify.kakao){
+          const _isMe = _notify.via === 'me';
+          const _m = _isMe ? '' : escS(_fmtPhone(_notify.phone).replace(/-\d{3,4}-/, '-****-'));
+          const _whereKo = _isMe ? "<b>내 카카오톡 '나와의 채팅'</b>으로 착장 이미지를" : `<b>카카오톡(${_m})</b>으로 착장 보기 링크를`;
+          const _whereEn = _isMe ? '<b>your own KakaoTalk chat</b>' : `<b>KakaoTalk (${_m})</b>`;
+          // 앱 푸시가 안 되더라도 카톡으로 받으므로 '알림을 보낼 수 없어요' 대신 카톡 안내로 교체
+          if(!push.subscription) done.innerHTML = `<b>${dk} ${time}</b> · ${escS(purposeLabel())}<br>` + _T(`그 시각의 실제 날씨와 내 체형 데이터로 착장을 만들어 ${_whereKo} 보내드릴게요.<br><span style="opacity:.7">앱 알림은 꺼져 있어요. 켜면 앱 알림도 함께 받을 수 있어요.</span>`, `We'll generate it with that hour's weather and send it to ${_whereEn}.<br><span style="opacity:.7">App notifications are off.</span>`);
+          else done.innerHTML += '<br>' + _T(`💬 ${_whereKo} 함께 보내드려요.`, `💬 We'll also send it to ${_whereEn}.`);
+        }
         done.classList.remove('hidden');
         try{ done.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(_){}
       }
@@ -8605,6 +8897,18 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
     }catch(_){ ST.alarms = []; }
     renderAlarms();
   }
+  // 2026-10-09 KST · TJ 지시 — 예약 목록의 카톡 알림 상태
+  function _kakaoBadge(a){
+    if(!a || !a.kakao) return '';
+    const r = a.kakaoResult;
+    const me = a.kakaoVia === 'me';
+    if(a.status === 'pending' || a.status === 'running') return ' · ' + (me ? _T('💬 내 카톡으로 받아요','💬 To my KakaoTalk') : _T('💬 카톡으로도 받아요','💬 KakaoTalk on'));
+    if(r && r.ok) return ' · ' + _T('💬 카톡 전송됨','💬 Sent to KakaoTalk');
+    if(r && r.skipped) return '';
+    if(r && me && (r.error === 'expired' || r.error === 'no_scope' || r.error === 'not_connected')) return ' · ' + _T('💬 카톡 다시 연결 필요','💬 Reconnect KakaoTalk');
+    if(r) return ' · ' + _T('💬 카톡 전송 실패','💬 KakaoTalk failed');
+    return '';
+  }
   function renderAlarms(){
     const wrap = $('smAlarmListWrap'), list = $('smAlarmList'), cnt = $('smAlarmCount'); if(!wrap || !list) return;
     const rows = ST.alarms.slice().sort((a,b) => String(b.runAt).localeCompare(String(a.runAt))).slice(0, 10);
@@ -8617,7 +8921,7 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
       const stC = { pending:'sm-st-pending', running:'sm-st-pending', done:'sm-st-done', failed:'sm-st-failed' }[a.status] || 'sm-st-pending';
       row.innerHTML = `<span class="material-symbols-outlined sm-ar-ic">${a.status==='done'?'notifications_active':'alarm'}</span>
         <div class="sm-ar-main"><div class="sm-ar-t">${escS(a.dateKey)} ${escS(a.time)} · ${escS(a.purposeLabel||'')}</div>
-        <div class="sm-ar-s">${a.status==='done' && a.weatherText ? escS((a.temp!=null?a.temp+'° ':'')+a.weatherText) : (a.status==='failed' ? escS(a.error||'') : (a.status==='pending' && !a.hasPush ? _T('⚠ 알림 미설정 · 앱을 열면 결과를 볼 수 있어요','⚠ No push · open the app to see the result') : _T('예약 시각의 날씨로 생성돼요','Generated with the weather at that time')))}</div></div>
+        <div class="sm-ar-s">${a.status==='done' && a.weatherText ? escS((a.temp!=null?a.temp+'° ':'')+a.weatherText) : (a.status==='failed' ? escS(a.error||'') : (a.status==='pending' && !a.hasPush && !a.kakao ? _T('⚠ 알림 미설정 · 앱을 열면 결과를 볼 수 있어요','⚠ No push · open the app to see the result') : _T('예약 시각의 날씨로 생성돼요','Generated with the weather at that time')))}${_kakaoBadge(a)}</div></div>
         <span class="sm-ar-st ${stC}">${stL}</span>
         <button type="button" class="sm-ar-del" aria-label="delete"><span class="material-symbols-outlined" style="font-size:18px;">close</span></button>`;
       row.querySelector('.sm-ar-del').addEventListener('click', async (ev) => { ev.stopPropagation(); if(!confirm(_T('이 알람을 삭제할까요?','Delete this alarm?'))) return; try{ await fetch(_base() + '/api/aicloset/alarm/' + encodeURIComponent(a.id) + '?email=' + encodeURIComponent(_email()), { method:'DELETE' }); }catch(_){} loadAlarms(); });
@@ -8722,6 +9026,7 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
     $('smGenNowBtn') && $('smGenNowBtn').addEventListener('click', () => generateNow(false));
     $('smRegenBtn') && $('smRegenBtn').addEventListener('click', () => { if(ST.last) generateNow(true); });   // 2026-09-15 KST · TJ 지시 — 결과 없으면 무시
     $('smAlarmBtn') && $('smAlarmBtn').addEventListener('click', scheduleAlarm);
+    try{ kakaoInit().then(pushStatusRefresh).catch(e => console.warn('[SM] kakao init', e)); }catch(e){ console.warn('[SM] kakao init', e); }   // 2026-10-09 · 10-14 KST · TJ 지시
     $('smResetBtn') && $('smResetBtn').addEventListener('click', resetAll);   // 2026-09-15 KST · TJ 지시
     $('smDownloadBtn') && $('smDownloadBtn').addEventListener('click', () => { if(ST.last) downloadImage(); });
     $('smShareBtn') && $('smShareBtn').addEventListener('click', () => { if(ST.last) shareImage(); });

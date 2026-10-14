@@ -5,6 +5,9 @@
    각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
    점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+   ─── 2026-10-09 KST (💬 옷장코디 카톡 알림 — TJ 지시) ───────────────────────
+     _sbUserToCb: user_metadata.phone 이 있으면 phone 으로 매핑 (AI옷장 '카카오톡으로도 받기' 번호 자동 입력)
+
    ─── 2026-09-24 KST (🔐 서비스 이용 동의 · 회원탈퇴 — TJ 지시) ─────────────
      [동의] 파일 끝 _cbConsentModule → window.CodiBankConsent
        · 필수 5종(만14세·약관·개인정보·신체데이터·국외이전) + 선택 1종(서비스 개선)
@@ -340,6 +343,8 @@ function getBackendBaseResolved() {
       updatedAt:        m.updatedAt  || nowIso(),
       sbId:             sbUser.id,
       consent:          m.consent    || null,   // 2026-09-24 KST · TJ 지시 — 서비스 이용 동의 기록 {v, at, items}
+      // 2026-10-09 KST · TJ 지시 — 휴대폰 번호(옷장코디 카톡 알림 자동 입력). 서버에 값이 있을 때만 → 로컬 값 덮어쓰기 방지
+      ...(m.phone ? { phone: m.phone } : {}),
     };
   }
 

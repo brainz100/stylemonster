@@ -6,6 +6,8 @@
    ─── 2026-09-22 KST · TJ 지시 ─── 카테고리 v2 라벨(겉옷·스커트·양말/타이즈·스카프/머플러·패션소품 등 11종)
         + 옷장 카드용 계절(5종)·패턴(12종) 번역을 8개 사전(_common)에 추가. 기존 키는 무변경.
    ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 업로드 고지 4문장 + '동의 관리' 를 8개 사전(_common)에 추가.
+   ─── 2026-10-09 KST · TJ 지시 ─── AI옷장 '카카오톡으로도 받기' 문구 3종을 8개 사전에 추가.
+   ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 '나에게 보내기'·받는 방법 문구 8종을 8개 사전에 추가.
 ══════════════════════════════════════════ */
 (function(){
 'use strict';
@@ -34,6 +36,19 @@ var DICT = {
 
   // 공통 (풋바, 토스트 등)
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "We'll also send the finished outfit to KakaoTalk",
+    "내 카카오톡으로 받기": "Get it on my KakaoTalk",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "The outfit image arrives in your own KakaoTalk chat",
+    "알림톡·문자로 받기": "Get it via AlimTalk / SMS",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "We send the link via Stylemonster's KakaoTalk channel (SMS if you don't use KakaoTalk)",
+    "테스트 보내기": "Send test",
+    "연결 해제": "Disconnect",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "Once connected, your scheduled outfit image is sent to your own KakaoTalk chat. You can disconnect anytime.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "Also get it on KakaoTalk",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "When it's ready, we'll send a link to view your outfit via KakaoTalk (or text message if you don't use KakaoTalk).",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "Your number is used only for this notification and is removed from the schedule record after sending. The link stays open for 7 days.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "Manage consent",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "Your photo and body info (height, weight, etc.) are used only to generate outfit images and recommendations, and you can delete them here anytime.",
@@ -1158,6 +1173,19 @@ var DICT_JA = {
     '단화': 'フラットシューズ',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "完成したコーデをカカオトークにも送ります",
+    "내 카카오톡으로 받기": "自分のカカオトークで受け取る",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "コーデ画像が自分のカカオトーク「自分とのチャット」に届きます",
+    "알림톡·문자로 받기": "アラートーク・SMSで受け取る",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "スタイルモンスターのチャンネル(カカオトーク未使用ならSMS)でリンクを送ります",
+    "테스트 보내기": "テスト送信",
+    "연결 해제": "連携解除",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "連携すると予約したコーデ画像が「自分とのチャット」に送られます。連携はいつでも解除できます。",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "カカオトークでも受け取る",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "完成したらカカオトーク(未使用の場合はSMS)でコーデ確認リンクをお送りします。",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "入力した番号はこの通知の送信にのみ使われ、送信後は予約記録から削除されます。リンクは7日間開けます。",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "同意管理",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "写真や身長・体重などの身体情報は、コーデ画像の生成とおすすめにのみ使用され、この画面でいつでも削除できます。",
@@ -2630,6 +2658,19 @@ var DICT_ZH = {
     '단화': '平底鞋',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "完成的穿搭也会发送到KakaoTalk",
+    "내 카카오톡으로 받기": "发到我的KakaoTalk",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "穿搭图片会发到您KakaoTalk的“与自己的聊天”",
+    "알림톡·문자로 받기": "通过通知消息/短信接收",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "通过Stylemonster频道通知(未使用KakaoTalk则发短信)发送链接",
+    "테스트 보내기": "发送测试",
+    "연결 해제": "解除连接",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "连接后，预约的穿搭图片会发送到您KakaoTalk的“与自己的聊天”。可随时解除。",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "同时通过KakaoTalk接收",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "完成后将通过KakaoTalk(未使用时改为短信)发送穿搭查看链接。",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "您输入的号码仅用于发送此通知，发送后会从预约记录中删除。链接7天内有效。",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "同意管理",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "照片及身高、体重等身体信息仅用于生成穿搭图片和推荐，可随时在此页面删除。",
@@ -4102,6 +4143,19 @@ var DICT_ES = {
     '단화': 'Zapatos planos',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "También te enviaremos el outfit a KakaoTalk",
+    "내 카카오톡으로 받기": "Recibir en mi KakaoTalk",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "La imagen del outfit llega a tu chat personal de KakaoTalk",
+    "알림톡·문자로 받기": "Recibir por AlimTalk / SMS",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "Enviamos el enlace por el canal de Stylemonster (SMS si no usas KakaoTalk)",
+    "테스트 보내기": "Enviar prueba",
+    "연결 해제": "Desconectar",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "Al conectar, la imagen del outfit programado se envía a tu chat personal de KakaoTalk. Puedes desconectar cuando quieras.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "Recibir también por KakaoTalk",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "Cuando esté listo, te enviaremos el enlace a tu outfit por KakaoTalk (o SMS si no usas KakaoTalk).",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "Tu número solo se usa para este aviso y se borra del registro tras el envío. El enlace funciona durante 7 días.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "Gestionar consentimiento",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "Tu foto y tus datos corporales (altura, peso, etc.) solo se usan para generar imágenes de outfits y recomendaciones, y puedes borrarlos aquí cuando quieras.",
@@ -5576,6 +5630,19 @@ var DICT_TR = {
     '단화': 'Babet',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "Hazır kombini KakaoTalk'a da göndeririz",
+    "내 카카오톡으로 받기": "Kendi KakaoTalk'ıma al",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "Kombin görseli KakaoTalk'taki kendinizle sohbetinize gelir",
+    "알림톡·문자로 받기": "AlimTalk / SMS ile al",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "Bağlantıyı Stylemonster kanalından (KakaoTalk yoksa SMS) göndeririz",
+    "테스트 보내기": "Test gönder",
+    "연결 해제": "Bağlantıyı kes",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "Bağlandığında planlanan kombin görseli KakaoTalk'taki kendinizle sohbetinize gönderilir. İstediğiniz zaman kesebilirsiniz.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "KakaoTalk ile de al",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "Hazır olduğunda kombin bağlantısını KakaoTalk ile (kullanmıyorsanız SMS ile) göndereceğiz.",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "Numaranız yalnızca bu bildirim için kullanılır ve gönderimden sonra kayıttan silinir. Bağlantı 7 gün açık kalır.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "Onay yönetimi",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "Fotoğrafınız ve boy, kilo gibi vücut bilgileriniz yalnızca kombin görselleri ve öneriler için kullanılır; bu ekrandan istediğiniz zaman silebilirsiniz.",
@@ -7048,6 +7115,19 @@ var DICT_FR = {
     '단화': 'Chaussures plates',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "Nous enverrons aussi la tenue sur KakaoTalk",
+    "내 카카오톡으로 받기": "Recevoir sur mon KakaoTalk",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "L'image de la tenue arrive dans votre discussion personnelle KakaoTalk",
+    "알림톡·문자로 받기": "Recevoir par AlimTalk / SMS",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "Nous envoyons le lien via la chaîne Stylemonster (SMS si vous n'utilisez pas KakaoTalk)",
+    "테스트 보내기": "Envoyer un test",
+    "연결 해제": "Déconnecter",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "Une fois connecté, l'image de la tenue programmée est envoyée dans votre discussion personnelle KakaoTalk. Vous pouvez déconnecter à tout moment.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "Recevoir aussi sur KakaoTalk",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "Une fois prête, nous vous enverrons le lien de votre tenue via KakaoTalk (ou par SMS si vous n'utilisez pas KakaoTalk).",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "Votre numéro sert uniquement à cet envoi et est supprimé de l'historique après l'envoi. Le lien reste ouvert 7 jours.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "Gérer les consentements",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "Votre photo et vos données corporelles (taille, poids, etc.) servent uniquement à générer des tenues et des recommandations, et vous pouvez les supprimer ici à tout moment.",
@@ -8520,6 +8600,19 @@ var DICT_AR = {
     '단화': 'حذاء مسطح',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "سنرسل الإطلالة الجاهزة إلى KakaoTalk أيضًا",
+    "내 카카오톡으로 받기": "الاستلام على KakaoTalk الخاص بي",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "تصل صورة الإطلالة إلى دردشتك مع نفسك في KakaoTalk",
+    "알림톡·문자로 받기": "الاستلام عبر AlimTalk / رسالة نصية",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "نرسل الرابط عبر قناة Stylemonster (رسالة نصية إن لم تستخدم KakaoTalk)",
+    "테스트 보내기": "إرسال تجربة",
+    "연결 해제": "قطع الاتصال",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "بعد الربط تُرسل صورة الإطلالة المجدولة إلى دردشتك مع نفسك في KakaoTalk. يمكنك قطع الربط في أي وقت.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "الاستلام عبر KakaoTalk أيضًا",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "عند الانتهاء سنرسل رابط عرض الإطلالة عبر KakaoTalk (أو برسالة نصية إن لم تستخدمه).",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "يُستخدم رقمك لهذا الإشعار فقط ويُحذف من سجل الحجز بعد الإرسال. يبقى الرابط متاحًا لمدة 7 أيام.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "إدارة الموافقة",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "تُستخدم صورتك وبياناتك الجسدية (الطول والوزن وغيرها) فقط لإنشاء صور الإطلالات والتوصيات، ويمكنك حذفها من هنا في أي وقت.",
@@ -9992,6 +10085,19 @@ var DICT_DE = {
     '단화': 'Flache Schuhe',
   },
   _common: {
+    // ─── 2026-10-14 KST · TJ 지시 ─── 카카오톡 나에게 보내기 · 받는 방법
+    "완성된 착장을 카카오톡으로도 보내드려요": "Wir senden das fertige Outfit auch an KakaoTalk",
+    "내 카카오톡으로 받기": "Auf mein KakaoTalk",
+    "착장 이미지가 내 카카오톡 '나와의 채팅'으로 와요": "Das Outfit-Bild kommt in deinen eigenen KakaoTalk-Chat",
+    "알림톡·문자로 받기": "Per AlimTalk / SMS",
+    "스타일몬스터 채널 알림톡(카카오톡이 없으면 문자)으로 링크를 보내드려요": "Wir senden den Link über den Stylemonster-Kanal (SMS, falls du kein KakaoTalk nutzt)",
+    "테스트 보내기": "Test senden",
+    "연결 해제": "Trennen",
+    "연결하면 예약한 착장 이미지가 내 카카오톡 '나와의 채팅'으로 전송돼요. 연결은 언제든 해제할 수 있어요.": "Nach dem Verbinden wird das geplante Outfit-Bild in deinen eigenen KakaoTalk-Chat gesendet. Du kannst jederzeit trennen.",
+    // ─── 2026-10-09 KST · TJ 지시 ─── 옷장코디 카카오톡 알림
+    "카카오톡으로도 받기": "Auch per KakaoTalk erhalten",
+    "완성되면 알림톡(카카오톡이 없으면 문자)으로 착장 보기 링크를 보내드려요": "Sobald es fertig ist, senden wir dir den Outfit-Link per KakaoTalk (oder SMS, falls du KakaoTalk nicht nutzt).",
+    "입력한 번호는 이 알림 발송에만 쓰이고, 발송 후 예약 기록에서 지워져요. 링크는 7일 동안 열 수 있어요.": "Deine Nummer wird nur für diese Benachrichtigung verwendet und nach dem Versand aus dem Eintrag gelöscht. Der Link ist 7 Tage gültig.",
     // ─── 2026-09-24 KST · TJ 지시 ─── 신체데이터 고지 · 동의 관리
     "동의 관리": "Einwilligungen verwalten",
     "사진과 키·몸무게 등 신체정보는 착장 이미지 생성과 코디 추천에만 사용되며, 이 화면에서 언제든 삭제할 수 있어요.": "Dein Foto und deine Körperdaten (Größe, Gewicht usw.) werden nur für Outfit-Bilder und Empfehlungen verwendet und können hier jederzeit gelöscht werden.",
