@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <!-- ─── 2026-09-09 KST · TJ 지시 ─── 리브랜딩: 코디뱅크/CodiBank → 스타일몬스터/Stylemonster ─── -->
+<!-- ─── 2026-11-27 KST · TJ 지시 ─── [로그인 점검] 이메일 미인증 시 '인증 메일 다시 받기'(60초 대기), 발송·요청 한도 안내, Enter 중복 요청 방지 -->
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ZWQ7K7H0V"></script>
 <script>
@@ -71,6 +72,8 @@
         <input id="password" type="password" class="input" placeholder="비밀번호"/>
       </div>
       <p id="loginErr" class="err"></p>
+      <!-- ─── 2026-11-27 KST · TJ 지시 ─── 이메일 미인증 계정: 인증 메일 다시 받기 -->
+      <button id="resendBtn" type="button" onclick="resendVerify()" style="display:none;width:100%;padding:13px;border-radius:14px;cursor:pointer;border:1px solid rgba(53,162,159,.35);background:rgba(53,162,159,.18);color:#97FEED;font-size:14px;font-weight:700;font-family:inherit;">인증 메일 다시 받기</button>
       <button class="btn-primary" onclick="doLogin()">로그인</button>
     </div>
 
@@ -158,9 +161,35 @@
   function showErr(msg){const e=document.getElementById('loginErr');e.textContent=msg;e.classList.add('show');}
   function clearErr(){document.getElementById('loginErr').classList.remove('show');}
 
+  // ─── 2026-11-27 KST · TJ 지시 ─── 이메일 미인증 계정: 인증 메일 다시 받기 (60초 대기)
+  var _resendAt = 0;
+  function _showResend(on){ var b=document.getElementById('resendBtn'); if(b) b.style.display = on ? 'block' : 'none'; }
+  async function resendVerify(){
+    clearErr();
+    var email = document.getElementById('email').value.trim();
+    if(!email) return showErr(CodiBankI18n.t('이메일을 입력해주세요.','Please enter your email.'));
+    var left = Math.ceil((_resendAt + 60000 - Date.now())/1000);
+    if(left > 0) return showErr(CodiBankI18n.t(left+'초 뒤에 다시 보낼 수 있습니다.','You can resend in '+left+' seconds.'));
+    var b = document.getElementById('resendBtn'); if(b) b.disabled = true;
+    try{
+      var sb = window.CodiBank && window.CodiBank.getSupabaseClient ? window.CodiBank.getSupabaseClient() : null;
+      if(!sb) throw new Error(CodiBankI18n.t('인증 서버 연결 실패','Auth server connection failed'));
+      var res = await sb.auth.resend({type:'signup', email:email, options:{emailRedirectTo: location.origin + '/app/login.html?verified=true'}});
+      if(res && res.error){
+        var m = String(res.error.message||'').toLowerCase();
+        if(res.error.status===429 || m.indexOf('rate limit')>=0) throw new Error(CodiBankI18n.t('발송 한도에 걸렸습니다. 몇 분 뒤 다시 시도해주세요.','Rate limited. Please try again in a few minutes.'));
+        throw new Error(res.error.message);
+      }
+      _resendAt = Date.now();
+      showErr(CodiBankI18n.t('인증 메일을 다시 보냈습니다. 메일함(스팸함 포함)을 확인해주세요.','Verification email sent again. Check your inbox and spam folder.'));
+    }catch(e){
+      showErr(CodiBankI18n.t('재발송 실패: ','Resend failed: ') + (e.message || String(e)));
+    }finally{ if(b) b.disabled = false; }
+  }
+
   // ★ 핵심 수정: async/await — CodiBank.login()은 Supabase 비동기 호출
   async function doLogin(){
-    clearErr();
+    clearErr(); _showResend(false);
     const email = document.getElementById('email').value.trim();
     const pw    = document.getElementById('password').value;
     if(!email) return showErr(CodiBankI18n.t('이메일을 입력해주세요.','Please enter your email.'));
@@ -188,8 +217,10 @@
                     : errMsg.includes('Email not confirmed')        ? '이메일 인증이 필요합니다. 이메일을 확인해주세요.'
                     : errMsg.includes('User not found')             ? '가입된 계정을 찾을 수 없습니다.'
                     : errMsg.includes('Too many requests')          ? '잠시 후 다시 시도해주세요.'
+                    : /rate limit/i.test(errMsg)                    ? '요청이 많습니다. 1분 뒤 다시 시도해주세요.'   // 2026-11-27 KST · TJ 지시
                     : errMsg;
         showErr(errKo);
+        if(errMsg.includes('Email not confirmed')) _showResend(true);   // 2026-11-27 KST · TJ 지시 — 미인증이면 재발송 버튼 노출
       }
     } catch(e) {
       showErr(CodiBankI18n.t('로그인 중 오류가 발생했습니다: ','Login error: ') + (e.message || String(e)));
@@ -199,7 +230,8 @@
     }
   }
 
-  document.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  // 2026-11-27 KST · TJ 지시 — 로그인 처리 중 Enter 연타로 요청이 겹치지 않게
+  document.addEventListener('keydown', e => { if(e.key!=='Enter') return; const b=document.querySelector('.btn-primary'); if(b && b.disabled) return; doLogin(); });
 </script>
 
 <!-- ─── 2026-05-09 KST · TJ 지시 (v38) ─── 로그인 페이지 풋바 숨김 -->

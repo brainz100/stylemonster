@@ -4,6 +4,12 @@
 <!-- ─── 2026-09-09 KST · TJ 지시 ─── 리브랜딩: 코디뱅크/CodiBank → 스타일몬스터/Stylemonster ─── -->
 <!-- ─── 2026-09-24 KST · TJ 지시 ─── STEP1 서비스 이용 동의(필수 5·선택 1, 신체데이터 전문 펼침) — 필수 미동의 시 인증 요청 불가.
      동의 기록: signUp options.data.consent(user_metadata) + /api/consent/log -->
+<!-- ─── 2026-11-27 KST · TJ 지시 ─── [중복 가입 · 탈퇴 후 재가입 안내]
+     ① 이미 가입된 이메일: Supabase 가 오류 없이 identities=[] 로 응답(메일 미발송)하던 것을 '인증 메일 발송' 화면으로 넘기던 문제 수정
+        → STEP1 에 '이미 가입된 이메일' 안내 + 로그인 이동. 인증 메일 발송 안내(STEP2)와 분리.
+     ② 탈퇴 후 재가입: 서버 POST /api/signup/precheck 가 withdrawn=true 를 주면 가입 중단 + '이메일로 문의하기' 안내
+        (서버에 엔드포인트가 없거나 응답이 없으면 기존처럼 진행).
+     ③ 메일 발송 한도(429) 안내 분리, 재발송 60초 대기 + 인증 후 이동 주소 지정 -->
 <meta charset="utf-8"/>
 <!-- ─── 2026-05-09 KST · TJ 지시 (v47) ─── signup.html 진입 가드 (sync, head 최상단)
      배경: 이메일 인증 클릭 시 Supabase가 emailRedirectTo를 무시하고 signup.html로
@@ -60,6 +66,11 @@
   .step-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.2);transition:background .25s;}
   .step-dot.active{background:#97FEED;}
   .err{color:#ff6b6b;font-size:13px;display:none;margin-top:6px;}.err.show{display:block;}
+  /* ─── 2026-11-27 KST · TJ 지시 ─── 중복 가입 · 재가입 문의 안내 박스 */
+  .notice{display:none;background:rgba(255,193,94,.10);border:1px solid rgba(255,193,94,.40);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;color:rgba(255,255,255,.85);}
+  .notice.show{display:block;}
+  .notice b{color:#FFC15E;}
+  .notice .notice-btn{display:block;margin-top:10px;padding:12px;border-radius:12px;text-align:center;text-decoration:none;font-weight:700;font-size:14px;color:#00022E;background:#97FEED;}
   .panel{display:none;}.panel.active{display:flex;flex-direction:column;gap:16px;}
   .link-teal{color:#97FEED;font-weight:700;text-decoration:none;}
   .mi{font-family:'Material Symbols Outlined';font-variation-settings:'FILL' 0,'wght' 200,'GRAD' 0,'opsz' 24;}
@@ -118,6 +129,7 @@
         <div id="consentBox"></div>
       </div>
       <p id="s1Err" class="err"></p>
+      <div id="s1Notice" class="notice" role="alert"></div>
       <button class="btn-primary" id="btnStep1" onclick="sendVerification()" disabled>이메일 인증 요청 →</button>
       <p style="text-align:center;margin-top:12px;font-size:14px;color:rgba(255,255,255,.38);">이미 계정이 있으신가요? <a href="login.html" class="link-teal">로그인</a></p>
     </div>
@@ -188,6 +200,7 @@ let sb;
 if(window.CodiBank&&CodiBank.getCurrentUser&&CodiBank.getCurrentUser()) location.replace('closet.html');
 
 let G='',A='',sEmail='',sPw='';
+let _resendAt = 0;   // 2026-11-27 KST · TJ 지시 — 인증 메일 마지막 발송 시각(재발송 60초 대기)
 // ─── 2026-09-24 KST · TJ 지시 ─── 가입 동의 UI (필수 미동의 시 인증 요청 버튼 비활성)
 let _consentUI = null;
 (function _initConsent(){
@@ -271,10 +284,54 @@ function _suggestEmailFix(em){
   return null;
 }
 
+/* ─── 2026-11-27 KST · TJ 지시 ─── 중복 가입 · 탈퇴 후 재가입 안내 ───
+   _noticeDuplicate : 이미 가입된 이메일 → 로그인 안내 (인증 메일 발송 화면으로 넘기지 않음)
+   _noticeWithdrawn : 탈퇴 이력 이메일 → 가입 중단 + 관리자 이메일 문의 안내
+   _signupPrecheck  : 서버 사전 확인(없거나 실패하면 null → 기존 흐름 그대로) */
+function _esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}
+function _supportEmail(){try{return (window.CODIBANK_CONFIG&&window.CODIBANK_CONFIG.supportEmail)||'prowizard@naver.com';}catch(_){return 'prowizard@naver.com';}}
+function _clearPendingSignup(){try{localStorage.removeItem('cb_pending_signup');}catch(_){}}
+function clrNotice(){var n=document.getElementById('s1Notice');if(n){n.classList.remove('show');n.innerHTML='';}}
+function _showNotice(html){var n=document.getElementById('s1Notice');if(!n)return;n.innerHTML=html;n.classList.add('show');try{n.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){}}
+function _noticeDuplicate(email){
+  _clearPendingSignup();
+  var T=CodiBankI18n.t;
+  _showNotice('<b>'+T('이미 가입된 이메일입니다.','This email is already registered.')+'</b><br>'
+    +_esc(email)+'<br>'
+    +T('인증 메일은 새로 보내지 않았습니다. 로그인해 주세요.','No verification email was sent. Please log in.')
+    +'<a class="notice-btn" href="login.html">'+T('로그인하러 가기','Go to log in')+'</a>');
+}
+function _noticeWithdrawn(email){
+  _clearPendingSignup();
+  var T=CodiBankI18n.t, to=_supportEmail();
+  var subject=encodeURIComponent(T('[스타일몬스터] 재가입 문의','[Stylemonster] Re-registration inquiry'));
+  var body=encodeURIComponent(T('재가입을 요청합니다.\n가입 이메일: ','I would like to re-register.\nEmail: ')+email);
+  _showNotice('<b>'+T('탈퇴한 이력이 있는 이메일입니다.','This email belongs to a withdrawn account.')+'</b><br>'
+    +T('재가입은 관리자 확인 후 진행됩니다. 아래 버튼으로 문의해 주세요.','Re-registration requires admin confirmation. Please contact us.')
+    +'<br><span style="color:rgba(255,255,255,.55);">'+_esc(to)+'</span>'
+    +'<a class="notice-btn" href="mailto:'+_esc(to)+'?subject='+subject+'&body='+body+'">'+T('이메일로 문의하기','Contact us by email')+'</a>');
+}
+async function _signupPrecheck(email){
+  try{
+    var base=((window.CODIBANK_CONFIG&&window.CODIBANK_CONFIG.backendBase)||'https://codibank-api.onrender.com').replace(/\/$/,'');
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var tm=ctl?setTimeout(function(){try{ctl.abort();}catch(_){}} ,6000):null;
+    var r=await fetch(base+'/api/signup/precheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email}),signal:ctl?ctl.signal:undefined});
+    if(tm)clearTimeout(tm);
+    if(!r.ok) return null;
+    var d=await r.json();
+    return (d&&d.ok)?d:null;
+  }catch(_){ return null; }
+}
+function _isEmailRateLimit(error){
+  var m=String((error&&error.message)||'').toLowerCase(), c=String((error&&error.code)||'');
+  return c==='over_email_send_rate_limit'||(m.indexOf('rate limit')>=0&&m.indexOf('email')>=0);
+}
+
 /* ── STEP 1 → 인증 이메일 발송 ── */
 async function sendVerification(){
   if(!sb) sb = window.CodiBank && window.CodiBank.getSupabaseClient ? window.CodiBank.getSupabaseClient() : null;
-  clrErr('s1Err');
+  clrErr('s1Err'); clrNotice();
   const em=document.getElementById('s1_email').value.trim();
   const pw=document.getElementById('s1_pw').value;
   const pw2=document.getElementById('s1_pw2').value;
@@ -324,6 +381,10 @@ async function sendVerification(){
   const btn=document.getElementById('btnStep1'); btn.dataset.busy='1'; btn.disabled=true; btn.innerHTML='<span class="spinner-sm"></span> 발송 중…';
   try{
     if(!sb) throw new Error(CodiBankI18n.t('인증 서버 연결 실패','Auth server connection failed'));
+    // ─── 2026-11-27 KST · TJ 지시 ─── 가입 전 서버 확인: 탈퇴 이력 → 문의 안내, 가입된 이메일 → 로그인 안내 (메일 발송 안 함)
+    const _pre = await _signupPrecheck(sEmail);
+    if(_pre && _pre.withdrawn){ _noticeWithdrawn(sEmail); return; }
+    if(_pre && _pre.registered){ _noticeDuplicate(sEmail); return; }
     const{data,error}=await sb.auth.signUp({
       email: sEmail, password: sPw,
       // ─── 2026-05-09 KST · TJ 지시 (v41) ─── 이메일 확인 후 → 로그인 페이지로
@@ -334,9 +395,17 @@ async function sendVerification(){
                 data: { consent: _consent } }   // 2026-09-24 KST · TJ 지시 — 동의 기록을 계정 생성과 함께 저장(user_metadata.consent)
     });
     if(error){
-      if(error.message.includes('already')) throw new Error(CodiBankI18n.t('이미 가입된 이메일입니다. 로그인해주세요.','Email already registered. Please log in.'));
-      if(error.status===429) throw new Error(CodiBankI18n.t('잠시 후 다시 시도해주세요.','Please try again later.'));
+      // ─── 2026-11-27 KST · TJ 지시 ─── 중복 가입은 오류 문구가 아니라 로그인 안내로, 메일 발송 한도는 별도 문구로
+      if(String(error.message||'').toLowerCase().includes('already')){ _noticeDuplicate(sEmail); return; }
+      _clearPendingSignup();
+      if(_isEmailRateLimit(error)) throw new Error(CodiBankI18n.t('인증 메일 발송이 일시적으로 많아 보내지 못했습니다. 몇 분 뒤 다시 시도해주세요.','Too many verification emails right now. Please try again in a few minutes.'));
+      if(error.status===429) throw new Error(CodiBankI18n.t('요청이 많습니다. 1분 뒤 다시 시도해주세요.','Too many requests. Please try again in a minute.'));
       throw new Error(error.message);
+    }
+    // ─── 2026-11-27 KST · TJ 지시 ─── 이미 가입(인증 완료)된 이메일: Supabase 는 오류 없이 identities=[] 인 가짜 사용자를 돌려주고 메일을 보내지 않음
+    //   → '인증 이메일을 보냈습니다' 화면으로 넘기지 않고 중복 안내
+    if(data && data.user && !data.session && Array.isArray(data.user.identities) && data.user.identities.length===0){
+      _noticeDuplicate(sEmail); return;
     }
     try{ CodiBankConsent.log(_consentUI.values(), 'signup', sEmail); }catch(_){}   // 2026-09-24 서버 동의 기록
     if(data&&data.session){
@@ -346,6 +415,7 @@ async function sendVerification(){
     }
     // (v46) sEmail = 사용자가 도메인 수정을 수락한 경우 수정된 주소
     document.getElementById('otpEmail').textContent = sEmail;
+    _resendAt = Date.now();
     showStep('step2',2);
   }catch(e){ showErr('s1Err',e.message||'오류가 발생했습니다.'); }
   finally{ delete btn.dataset.busy; btn.disabled=!(_consentUI && _consentUI.isValid()); btn.innerHTML='이메일 인증 요청 →'; }
@@ -373,11 +443,18 @@ async function checkVerified(){
 async function resendEmail(){
   if(!sb) sb = window.CodiBank && window.CodiBank.getSupabaseClient ? window.CodiBank.getSupabaseClient() : null;
   clrErr('s2Err');
+  // ─── 2026-11-27 KST · TJ 지시 ─── 60초 안에 다시 누르면 발송 한도에 걸리므로 대기 안내, 인증 후 이동 주소 지정
+  const _left = Math.ceil((_resendAt + 60000 - Date.now())/1000);
+  if(_left > 0) return showErr('s2Err',CodiBankI18n.t(_left+'초 뒤에 다시 보낼 수 있습니다.','You can resend in '+_left+' seconds.'));
   try{
-    const{error}=await sb.auth.resend({type:'signup',email:sEmail});
-    if(error) throw error;
+    const{error}=await sb.auth.resend({type:'signup',email:sEmail,options:{emailRedirectTo: location.origin + '/app/login.html?verified=true'}});
+    if(error){
+      if(_isEmailRateLimit(error)||error.status===429) throw new Error(CodiBankI18n.t('발송 한도에 걸렸습니다. 몇 분 뒤 다시 시도해주세요.','Rate limited. Please try again in a few minutes.'));
+      throw error;
+    }
+    _resendAt = Date.now();
     alert(CodiBankI18n.t('인증 이메일을 재발송했습니다. 메일함을 확인해주세요.','Verification email resent. Check your inbox.'));
-  }catch(e){ showErr('s2Err','재발송 실패: '+(e.message||'잠시 후 다시 시도해주세요.')); }
+  }catch(e){ showErr('s2Err',CodiBankI18n.t('재발송 실패: ','Resend failed: ')+(e.message||'잠시 후 다시 시도해주세요.')); }
 }
 
 /* ── 이메일 링크 클릭 후 돌아온 경우 ── */
