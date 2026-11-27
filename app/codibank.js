@@ -5,6 +5,18 @@
    각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
    점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+   ─── 2026-11-28 KST (🙂 프로필 사진·신체정보가 다시 로그인하면 사라지던 문제 — TJ 지시) ───
+     [증상] 마이페이지에는 내 사진이 보이는데 코디핏·트라이온·AI옷장 생성에는 얼굴이 빠짐
+     [원인] 프로필 저장은 이 기기(로컬)에만 됨(profile.html 은 Supabase SDK 미로드).
+            로그인·세션 복원 때 _sbUserToCb 가 서버 값(avatarFace 등 = 빈 값)으로 사용자 객체를 만들고
+            upsertUser 가 그대로 덮어써서 로컬의 avatarFace·성별·키·몸무게 등이 지워졌음.
+            사진만 cb_photo_ 전용 키 덕분에 마이페이지에 남아 있었음.
+     [수정 1] _sbUserToCb: 서버 값이 비어 있으면 이 기기에 저장된 값을 유지
+              (avatarFace·photo·bodyType·gender·ageGroup·height·weight·nickname·location·phone)
+              서버에 값이 있으면 종전대로 서버 값 우선.
+     [수정 2] getUserFaceImageSrc: 원본(IDB)을 못 읽으면 로컬 프로필 photo → cb_photo_<이메일> 순으로 폴백
+              (이미 avatarFace 가 지워진 기존 사용자도 마이페이지에 보이는 사진으로 생성 가능)
+
    ─── 2026-10-09 KST (💬 옷장코디 카톡 알림 — TJ 지시) ───────────────────────
      _sbUserToCb: user_metadata.phone 이 있으면 phone 으로 매핑 (AI옷장 '카카오톡으로도 받기' 번호 자동 입력)
 
@@ -327,7 +339,7 @@ function getBackendBaseResolved() {
     const _forceAdminPlan = _ADMIN_PLAN_EMAILS.indexOf(_email) >= 0;
     const _resolvedPlan = _forceAdminPlan ? 'DIAMOND' : (m.plan || 'FREE');
 
-    return {
+    const _out = {
       email:            sbUser.email || '',
       gender:           m.gender     || '',
       ageGroup:         m.ageGroup   || '',
@@ -346,6 +358,22 @@ function getBackendBaseResolved() {
       // 2026-10-09 KST · TJ 지시 — 휴대폰 번호(옷장코디 카톡 알림 자동 입력). 서버에 값이 있을 때만 → 로컬 값 덮어쓰기 방지
       ...(m.phone ? { phone: m.phone } : {}),
     };
+
+    // ─── 2026-11-28 KST · TJ 지시 ─── 이 기기에 저장된 프로필 값 보존
+    //   프로필 수정(profile.html)은 로컬에만 저장되는데, 로그인·세션 복원 때 서버 값(빈 값)이
+    //   로컬 값을 덮어써서 얼굴 사진 참조(avatarFace)와 신체정보가 사라졌음.
+    //   → 서버 값이 비어 있을 때만 로컬 값을 유지. 서버에 값이 있으면 서버 값 우선(종전과 동일).
+    try {
+      const _loc = (loadJson(KEYS.USERS, {}) || {})[_email] || null;
+      if (_loc) {
+        ['avatarFace', 'photo', 'bodyType', 'gender', 'ageGroup', 'height', 'weight', 'nickname', 'location', 'phone'].forEach((k) => {
+          const sv = _out[k];
+          const lv = _loc[k];
+          if ((sv === undefined || sv === null || sv === '') && lv !== undefined && lv !== null && lv !== '') _out[k] = lv;
+        });
+      }
+    } catch (_) {}
+    return _out;
   }
 
   // ✅ 기본 카테고리 (옷장 페이지 기준 고정 순서)
@@ -1554,6 +1582,16 @@ if (ref.startsWith('/uploads/')) {
       if (photoRef) {
         const src = await getImageSrc(photoRef);
         if (src) return src;
+      }
+      // ─── 2026-11-28 KST · TJ 지시 ─── 3·4순위: 이 기기에 남아 있는 프로필 사진
+      //   원본(IDB)이 없거나 avatarFace 가 지워진 경우에도 마이페이지에 보이는 그 사진으로 생성되도록 함
+      const em = normalizeEmail(u.email);
+      if (em) {
+        try { const p3 = String(((getUsers() || {})[em] || {}).photo || ''); if (p3.startsWith('data:')) return p3; } catch (_) {}
+        try {
+          const p4 = String(localStorage.getItem('cb_photo_' + String(u.email || '')) || localStorage.getItem('cb_photo_' + em) || '');
+          if (p4.startsWith('data:')) return p4;
+        } catch (_) {}
       }
       return '';
     } catch (e) {
