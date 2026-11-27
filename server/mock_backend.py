@@ -5,6 +5,15 @@
 # 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 # 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 #
+# ─── 2026-11-28 KST · TJ 지시 (트라이온 500 · 아이템 분석 400 복구 + 가입 사전 확인) ───
+#  [원인] google-genai SDK 3.x 부터 Gemini API 기본 버전이 v1beta → v1 로 바뀜(requirements 버전 미고정으로 재빌드 때 올라감).
+#         v1 에는 preview 모델(gemini-3-pro-image-preview · gemini-3.1-pro-preview)과 JSON 모드가 없어
+#         /api/tryon/generate 500(404 NOT_FOUND) · /api/ai/analyze-item 1·2차 400 이 발생.
+#  [수정] import 직후 os.environ.setdefault("GOOGLE_GENAI_API_VERSION", "v1beta") — 모든 genai.Client 에 일괄 적용
+#         (각 호출부·프롬프트·모델명·동결 영역은 손대지 않음. Render 환경변수로 값을 주면 그 값이 우선)
+#  [신규] POST /api/signup/precheck {email} → {ok, registered, withdrawn} (IP당 분당 10회)
+#         signup.html 이 가입 전 호출: 탈퇴 이력 → 관리자 문의 안내 / 인증 완료된 이메일 → 로그인 안내
+#
 # ─── 2026-10-14 KST · TJ 지시 (앱 푸시 점검 + 카카오톡 '나에게 보내기') ───
 #  [푸시] TTL 1h→24h · Urgency high · timeout 15s / 결과를 result_json.push 에도 기록(push_sent_at 컬럼 없어도 OK)
 #         구독 만료(404/410) 시 같은 구독의 대기 예약에서 제거 → 앱 재방문 시 자동 재구독
@@ -1207,6 +1216,12 @@ import urllib.parse
 import urllib.error
 from typing import Any, Dict, Tuple
 import requests as http_requests
+
+# ─── 2026-11-28 KST · TJ 지시 ─── Gemini API 버전 고정 (v1beta)
+#   google-genai 3.x 는 기본값이 v1 — v1 에는 preview 모델과 JSON 모드(response_schema)가 없어
+#   트라이온·옷장코디 생성이 404, 아이템 분석이 400 으로 실패함. SDK 가 Client 생성 시 이 환경변수를 읽음.
+#   Render 환경변수에 GOOGLE_GENAI_API_VERSION 을 직접 넣으면 그 값이 우선(setdefault).
+os.environ.setdefault("GOOGLE_GENAI_API_VERSION", "v1beta")
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
@@ -17700,6 +17715,52 @@ def _smw_purge(user, reasons=None, by="user"):
         steps["auth"] = "no_uid"
     print(f"[withdraw] {by} hash={h[:10]}… steps={steps}", flush=True)
     return {"ok": auth_ok, "steps": steps, "hash": h[:10]}
+
+# ─── 2026-11-28 KST · TJ 지시 ─── 가입 사전 확인 (signup.html STEP1 에서 인증 메일 요청 전에 호출)
+#   withdrawn  : 탈퇴 이력(sm_withdrawn, 1년 분리보관) 있음 → 프론트가 가입을 멈추고 '이메일로 문의하기' 안내
+#   registered : 이메일 인증까지 끝난 계정이 이미 있음 → 프론트가 '이미 가입된 이메일' 안내 (인증 메일 미발송)
+#   이메일 존재 여부를 알려주는 응답이므로 IP당 분당 10회로 제한. 조회 실패 시 false 로 응답(가입을 막지 않음).
+_SM_PRECHECK_HITS = {}
+_SM_PRECHECK_LOCK = _smw_threading.Lock()
+
+def _sm_precheck_allow(ip, limit=10, window=60.0):
+    now = time.time()
+    with _SM_PRECHECK_LOCK:
+        if len(_SM_PRECHECK_HITS) > 5000:
+            for k in [k for k, v in _SM_PRECHECK_HITS.items() if not v or now - v[-1] > window]:
+                _SM_PRECHECK_HITS.pop(k, None)
+        hits = [t for t in _SM_PRECHECK_HITS.get(ip, []) if now - t < window]
+        if len(hits) >= limit:
+            _SM_PRECHECK_HITS[ip] = hits
+            return False
+        hits.append(now)
+        _SM_PRECHECK_HITS[ip] = hits
+        return True
+
+@app.post("/api/signup/precheck")
+def api_signup_precheck():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip().lower()
+    if not email or "@" not in email or len(email) > 254:
+        return jsonify({"ok": False, "error": "invalid_email"}), 400
+    ip = str(request.headers.get("CF-Connecting-IP") or request.headers.get("X-Forwarded-For")
+             or request.remote_addr or "").split(",")[0].strip()[:64]
+    if not _sm_precheck_allow(ip):
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
+    withdrawn = False
+    registered = False
+    try:
+        withdrawn = bool(_smw_store_get(_smw_hash(email)))
+    except Exception as e:
+        print(f"[signup-precheck] 탈퇴 이력 조회 실패: {e}", flush=True)
+    if not withdrawn:
+        try:
+            u = _smw_find_user_by_email(email)
+            registered = bool(u and (u.get("email_confirmed_at") or u.get("confirmed_at")))
+        except Exception as e:
+            print(f"[signup-precheck] 계정 조회 실패: {e}", flush=True)
+    print(f"[signup-precheck] withdrawn={'Y' if withdrawn else 'N'} registered={'Y' if registered else 'N'}", flush=True)
+    return jsonify({"ok": True, "registered": registered, "withdrawn": withdrawn})
 
 @app.post("/api/user/withdraw")
 @app.post("/api/user/delete", endpoint="sm_user_delete_alias")   # codibank.js deleteUserAccount 호환
