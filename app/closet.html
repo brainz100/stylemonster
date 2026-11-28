@@ -14,6 +14,17 @@
 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+─── 2026-11-28 KST · TJ 지시 (3차 · 정면/후면 토글 좌우 배치 + 카드 아래 버튼 4개) ───
+  ① 정면/후면 토글: 이미지 하단 중앙 → 좌(정면)·우(후면) 양쪽 끝으로 벌림 (.sm-pose-toggle space-between).
+  ② 이미지 박스 아래 버튼 4개 복원(#smCardActions): 저장 · 공유 · 리셋 · 다시하기.
+     기존 4버튼(#vtoBActions)은 3rd 캔버스(vtoCanvas) 전용이라 이 흐름에서는 동작하지 않음 → 카드 이미지용으로 새로 연결.
+     · 저장: 생성 이미지 원본(정면+후면 한 장) 다운로드. 이미지 변환 실패 시 새 탭으로 열기.
+     · 공유: 기기 공유창(이미지 파일) → 미지원이면 링크 공유 → 그것도 안 되면 링크 복사.
+     · 리셋: 기존 resetAll()(목적·날짜·보고서 초기화) + 생성 카드 화면/저장 상태 비움.
+       (4차 · TJ 지시) 리셋 = 모두 초기화 → 선택 도시도 기본값으로 되돌리고 기억(sm_codifit_city)도 삭제.
+     · 다시하기: 같은 목적·날짜·도시로 새 1장 생성(armAndGenerate 경유 = '코디핏 요청'과 동일 경로, 1회 차감).
+     버튼은 이미지가 준비된 뒤에만 활성, 생성 중에는 비활성. 저장·공유용 이미지는 카드 완료 시 미리 받아 둠.
+
 ─── 2026-11-28 KST · TJ 지시 (2차 · 코디핏 도시 선택 → 1장 생성) ───
   배경: 추천 스타일 모델 상향(medium)으로 장당 비용 상승 → '이미지 1장 = 1회 차감'. 자동 2장 생성 폐기.
   ① STEP 3 에 '세계 패션도시' 선택 버튼 7개(서울·뉴욕·파리·밀라노·런던·두바이·상파울루) 추가 (#smCityPick).
@@ -3095,7 +3106,11 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
 .sm-city-chip:active{ transform:scale(.97); }
 .sm-city-chips.locked .sm-city-chip{ pointer-events:none; opacity:.45; }
 .sm-city-chips.locked .sm-city-chip.on{ opacity:1; }
-.sm-pose-toggle{ position:absolute; left:0; right:0; bottom:14px; display:flex; justify-content:center; gap:8px; z-index:6; pointer-events:none; }
+.sm-pose-toggle{ position:absolute; left:0; right:0; bottom:14px; padding:0 14px; display:flex; justify-content:space-between; gap:8px; z-index:6; pointer-events:none; }   /* 2026-11-28 (3차): 중앙 → 좌(정면)·우(후면) */
+/* 2026-11-28 KST · TJ 지시 (3차) — 카드 아래 버튼 4개 (기존 .vto-bab 스타일 재사용) */
+.sm-card-actions{ display:none; gap:8px; padding:12px 0 6px; }
+.sm-two-on .sm-card-actions.show{ display:flex; }
+.sm-card-actions .vto-bab{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; white-space:nowrap; }
 .sm-pose-toggle.hidden{ display:none; }
 .sm-pose-btn{ pointer-events:auto; font-size:12px; font-weight:700; padding:8px 24px; border-radius:999px; border:1px solid rgba(151,254,237,.3); background:rgba(5,16,48,.78); color:rgba(151,254,237,.85);
   cursor:pointer; transition:all .2s; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); font-family:inherit; }
@@ -3459,6 +3474,21 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
               <div class="step-a-overlay-pct" id="stepAProgress">0%</div>
             </div>
           </div>
+        </div>
+        <!-- ─── 2026-11-28 KST · TJ 지시 (3차) ─── 카드 아래 버튼 4개: 저장 · 공유 · 리셋 · 다시하기 ─── -->
+        <div id="smCardActions" class="sm-card-actions">
+          <button id="smSaveBtn" type="button" class="vto-bab vto-btn-inactive" disabled data-requires-auth="true">
+            <span class="material-symbols-outlined" style="font-size:18px;">save_alt</span><span class="sm-act-tx">저장</span>
+          </button>
+          <button id="smShareBtn" type="button" class="vto-bab vto-btn-inactive" disabled data-requires-auth="true">
+            <span class="material-symbols-outlined" style="font-size:18px;">share</span><span class="sm-act-tx">공유</span>
+          </button>
+          <button id="smResetBtn" type="button" class="vto-bab vto-btn-inactive" disabled>
+            <span class="material-symbols-outlined" style="font-size:18px;">restart_alt</span><span class="sm-act-tx">리셋</span>
+          </button>
+          <button id="smAgainBtn" type="button" class="vto-bab vto-btn-inactive" disabled data-requires-auth="true">
+            <span class="material-symbols-outlined" style="font-size:18px;">refresh</span><span class="sm-act-tx">다시하기</span>
+          </button>
         </div>
         <!-- 2026-05-16 KST · TJ 지시 3번 ─ 정/후면 안내 문구 삭제 -->
       </div>
@@ -10916,6 +10946,134 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     }
   }
   function _smLockCityChips(lock){ const box = $('smCityChips'); if(box) box.classList.toggle('locked', !!lock); }
+
+  // ─── 2026-11-28 KST · TJ 지시 (3차) ─── 카드 아래 버튼 4개: 저장 · 공유 · 리셋 · 다시하기 ───
+  function _smActiveCard(){ return (flow.stepACards || [])[flow._smActiveTab | 0] || null; }
+  // 저장·공유용 이미지(blob): 카드 완료 시 미리 받아 둠 → 버튼을 누른 즉시 공유창이 뜨도록(iOS 는 지연되면 공유창 차단)
+  let _smBlobCache = { url: '', blob: null, promise: null };
+  function _smGetBlob(url){
+    if(!url) return Promise.resolve(null);
+    if(_smBlobCache.url === url){
+      if(_smBlobCache.blob) return Promise.resolve(_smBlobCache.blob);
+      if(_smBlobCache.promise) return _smBlobCache.promise;
+    }
+    const p = new Promise((resolve) => {
+      try{
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => {
+          try{
+            const c = document.createElement('canvas');
+            c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
+            if(!c.width || !c.height) return resolve(null);
+            c.getContext('2d').drawImage(im, 0, 0);
+            c.toBlob((b) => resolve(b || null), 'image/jpeg', 0.95);
+          }catch(_){ resolve(null); }
+        };
+        im.onerror = () => resolve(null);
+        im.src = url;
+      }catch(_){ resolve(null); }
+    }).then((b) => { if(_smBlobCache.url === url){ _smBlobCache.blob = b; _smBlobCache.promise = null; } return b; });
+    _smBlobCache = { url: url, blob: null, promise: p };
+    return p;
+  }
+  function _smSyncActions(){
+    const row = $('smCardActions'); if(!row) return;
+    if(!_smTwo()){ row.classList.remove('show'); return; }
+    const card = _smActiveCard();
+    const has = !!(card && card.imageUrl);
+    const busy = !!flow.busy;
+    row.classList.toggle('show', has || busy);
+    const set = (id, en) => { const b = $(id); if(!b) return; b.disabled = !en; b.className = 'vto-bab ' + (en ? 'vto-btn-active' : 'vto-btn-inactive'); };
+    set('smSaveBtn', has && !busy); set('smShareBtn', has && !busy);
+    set('smResetBtn', has && !busy); set('smAgainBtn', has && !busy);
+    if(has) _smGetBlob(card.imageUrl);
+  }
+  async function _smSaveImage(){
+    const card = _smActiveCard(); const url = card && card.imageUrl;
+    const en = !!(window._cbFor && window._cbFor());
+    if(!url){ alert(en ? 'Please generate styling first.' : '먼저 스타일링을 생성해주세요.'); return; }
+    let blob = null;
+    try{ blob = await _smGetBlob(url); }catch(_){}
+    if(!blob){ try{ window.open(url, '_blank'); }catch(_){} return; }   // 변환 실패 → 새 탭에서 길게 눌러 저장
+    try{
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u; a.download = 'stylemonster_' + Date.now() + '.jpg'; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => { try{ URL.revokeObjectURL(u); }catch(_){} }, 3000);
+    }catch(e){
+      console.error('[코디핏 저장]', e);
+      try{ window.open(url, '_blank'); }catch(_){}
+    }
+  }
+  async function _smShareImage(){
+    const card = _smActiveCard(); const url = card && card.imageUrl;
+    const en = !!(window._cbFor && window._cbFor());
+    if(!url){ alert(en ? 'Please generate styling first.' : '먼저 스타일링을 생성해주세요.'); return; }
+    const cityTx = _smTabLabel((getGridCities()[flow._smActiveTab | 0] || {}).city || card.engineCity || '');
+    const text = '[Stylemonster] ' + cityTx;
+    let blob = null;
+    try{ blob = await _smGetBlob(url); }catch(_){}
+    if(navigator.share){
+      try{
+        let files = [];
+        if(blob && navigator.canShare){
+          const f = new File([blob], 'stylemonster_' + Date.now() + '.jpg', { type: 'image/jpeg' });
+          if(navigator.canShare({ files: [f] })) files = [f];
+        }
+        await navigator.share(files.length ? { title: 'Stylemonster', text: text, files: files } : { title: 'Stylemonster', text: text, url: url });
+      }catch(err){
+        if(!err || err.name !== 'AbortError') console.error('[코디핏 공유]', err);
+      }
+      return;
+    }
+    try{
+      await navigator.clipboard.writeText(url);
+      alert(en ? 'Image link copied.' : '이미지 링크가 복사되었습니다.');
+    }catch(_){
+      try{ prompt(en ? 'Copy the image link:' : '이미지 링크를 복사하세요:', url); }catch(__){}
+    }
+  }
+  function _smResetAll(){
+    if(flow.busy) return;
+    try{ if(typeof resetAll === 'function') resetAll(); }catch(e){ console.warn('[코디핏 리셋]', e); }   // 목적·날짜·보고서·저장 상태
+    try{ _codifitResetUI(); }catch(_){}                                                                // 생성 카드 화면
+    flow._smCardState = {}; flow._smFirstReady = false; flow._smActiveTab = 0; flow._smPose = 'front';
+    _smBlobCache = { url: '', blob: null, promise: null };
+    // 2026-11-28 KST · TJ 지시 (4차) — 리셋 = 모두 초기화: 선택 도시도 기본값(접속 지역 대표 도시)으로 되돌리고 기억도 삭제
+    _smCityChoice = null;
+    try{ localStorage.removeItem('sm_codifit_city'); }catch(_){}
+    try{ _smRenderCityChips(); _smLockCityChips(false); }catch(_){}
+    flow._smAlbumSaved = {}; flow._smUserTabbed = false;
+    const _ct = $('smStyleCity'); if(_ct) _ct.textContent = '';
+    const tg = $('smPoseToggle'); if(tg) tg.classList.add('hidden');
+    _smSetPose('front');
+    _smSyncActions();
+    try{ if(typeof updateAiCallBtn === 'function') updateAiCallBtn(); }catch(_){}
+    try{ const st = $('aiCallBtn'); if(st) st.scrollIntoView({ behavior: 'smooth', block: 'center' }); }catch(_){}
+  }
+  async function _smAgain(){
+    if(flow.busy || (window.S && window.S.busy)) return;
+    const S2 = window.S || {};
+    if(!S2.pk){ try{ if(typeof dayToast === 'function') dayToast('먼저 코디 목적을 선택하세요'); }catch(_){} return; }
+    try{ S2._configDirty = true; }catch(_){}
+    const mode = (S2.day === 'tomorrow') ? 'tomorrow' : 'today';
+    try{
+      if(typeof armAndGenerate === 'function') await armAndGenerate(mode);   // '코디핏 요청'과 동일 경로
+      else await startStepA();
+    }catch(e){ console.warn('[코디핏 다시하기]', e); }
+  }
+  function _smBindActions(){
+    const row = $('smCardActions'); if(!row || row._smBound) return;
+    row._smBound = true;
+    if(window._cbFor && window._cbFor()){
+      const tx = { smSaveBtn: 'Save', smShareBtn: 'Share', smResetBtn: 'Reset', smAgainBtn: 'Retry' };
+      Object.keys(tx).forEach(id => { const e = $(id) && $(id).querySelector('.sm-act-tx'); if(e) e.textContent = tx[id]; });
+    }
+    const on = (id, fn) => { const b = $(id); if(b) b.addEventListener('click', (e) => { e.preventDefault(); if(b.disabled) return; fn(); }); };
+    on('smSaveBtn', _smSaveImage); on('smShareBtn', _smShareImage); on('smResetBtn', _smResetAll); on('smAgainBtn', _smAgain);
+  }
   // 코디 기준 온도 — 코디 날짜의 월 기준 (TJ 지시)
   //   5~8월: 최고기온 / 11~2월: 최저기온 + 2°C / 3~4월·9~10월: (최고+최저)/2
   //   예보 값이 없으면 있는 값(현재기온)으로 폴백
@@ -10981,6 +11139,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     const tg = $('smPoseToggle');
     if(tg) tg.classList.toggle('hidden', !(card && card.imageUrl));
     if(card && card.imageUrl) _smSaveCardToAlbum(card);
+    _smSyncActions();   // 2026-11-28 (3차)
   }
   // 탭으로 본 카드 → 코디앨범 자동 저장 (동일 이미지 중복 방지)
   function _smSaveCardToAlbum(card){
@@ -11131,6 +11290,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     });
     const _a=document.getElementById('stepACards'); if(_a) _a.innerHTML='';
     const _b=document.getElementById('stepBCards'); if(_b) _b.innerHTML='';
+    try{ if(typeof _smSyncActions === 'function') _smSyncActions(); }catch(_){}   // 2026-11-28 (3차)
   }
   // 전역 가드(setPurpose 등)에서 호출하도록 window 노출.
   window._codifitHasGen   = _codifitHasGen;
@@ -11228,7 +11388,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
             if(!_has) renderStepACard(i, c, flow.busy ? 'loading' : 'error', null);
           });
           const _ov = document.getElementById('stepAOverlay'); if(_ov) _ov.classList.add('hidden-overlay');
-          _smBindPoseToggle();
+          _smBindPoseToggle(); _smBindActions();
           let _first = (flow.stepACards||[]).findIndex(c => c && c.imageUrl); if(_first < 0) _first = 0;
           _smActivateTab(_first);
         }catch(_){}
@@ -11836,7 +11996,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     }catch(err){
       console.error('[v68 STEP A]', idx, err);
       renderStepACard(idx, cityInfo, 'error', null);
-      try{ if(_smTwo()){ flow.stepACards[idx] = null; _smRenderTabs(); } }catch(_){}
+      try{ if(_smTwo()){ flow.stepACards[idx] = null; _smRenderTabs(); _smSyncActions(); } }catch(_){}
     }
   }
   function retryStepACard(idx){
@@ -11972,7 +12132,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     showSection('stepAGrid');
     const cities = getGridCities();
     $('stepACards').innerHTML = '';
-    if(_smTwo()){ flow.stepACards = cities.map(() => null); _smBindPoseToggle(); _smRenderCityChips(); _smLockCityChips(true); }   // 2026-11-28: 도시 선택 모드
+    if(_smTwo()){ flow.stepACards = cities.map(() => null); _smBindPoseToggle(); _smRenderCityChips(); _smLockCityChips(true); _smBindActions(); _smSyncActions(); }   // 2026-11-28: 도시 선택 모드
     cities.forEach((c, i) => renderStepACard(i, c, 'loading', null));
     _smRenderTabs();
     const statusEl = $('stepAStatus');
@@ -12020,6 +12180,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
       _smLockCityChips(false);
     }
     flow.busy = false;
+    try{ _smSyncActions(); }catch(_){}   // 2026-11-28 (3차): 생성 종료 → 버튼 활성
   }
 
   // ─── 2026-05-16 KST · TJ 지시 2번 ─── STEP A 진행률 타이머 재조정 ───
