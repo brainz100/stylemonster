@@ -7,9 +7,13 @@
   [수정] ① 이미지 박스: 고정 비율 제거 → 이미지 원본 비율 그대로 전체 표시(잘림 없음).
             로딩 중에만 3:2 자리 확보, 세로로 긴 이미지는 화면 높이 80% 이내로 축소.
          ② 이미지 위 텍스트·배지 전부 제거(길게 누를 때 잠깐 뜨는 찜 표시만 유지).
-         ③ 정보는 이미지 박스 밖 하단에 4항목: 생성날짜 · 사용목적 · 대상(내 이미지/남자 모델/여자 모델/Other) · 생성된 곳.
+         ③ 정보는 이미지 박스 밖 하단에 4항목: 생성날짜 · 사용목적 · 대상 · 생성된 곳.
             보관일 칩(D-n)·찜(❤️)은 정보 영역 오른쪽 위로 이동. 기존 '✦ 스타일리스트' 줄은 4항목으로 대체.
          ④ 대상 판별(저장 데이터 변경 없이 앨범에서 계산): 트라이온 모델 핏 = 남자/여자 모델, 썸바디 = Other, 그 외 = 내 이미지.
+  [2차 · 같은 날 TJ 지시] 정보 간략화
+         ① 항목 제목(생성날짜/사용목적/대상/생성된 곳) 생략 → 한 줄 '미니멀룩 / Mine / 코디핏'. 글자 작게, 볼드 없음.
+         ② 대상 표기: 내 이미지 → Mine · 남자 모델 → M.Model · 여자 모델 → W.Model · 썸바디 → Someone.
+         ③ 생성 날짜는 이미지 박스 안 오른쪽 위(.acard-date-in)로 이동 — 한국어는 '11월28일(토)' 붙여 쓰기.
 ─── 2026-05-09 KST · TJ 지시 v33 ─── [가로 카드 디자인 + 트라이온 통합]
   [원인] 이전: 2열 grid + portrait 카드(10/16) — 가로 이미지(정+후면)이
          portrait 카드에 cover로 들어가서 좌측 절반(또는 단색)만 보임
@@ -307,11 +311,11 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
 .acard-img-wrap.is-loading{aspect-ratio:3/2;}                 /* 로딩 중 자리 확보 */
 .acard-img{width:100%;height:auto;max-height:80vh;object-fit:contain;}   /* 원본 비율 그대로 전체 표시 */
 .acard-img-wrap.is-loading .acard-img{height:100%;}
-.acard-info{padding:10px 4px 6px;position:relative;}
-.ainfo-grid{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:5px;align-items:baseline;padding-right:74px;}
-.ainfo-k{font-size:10.5px;font-weight:700;color:rgba(151,254,237,.6);letter-spacing:.02em;white-space:nowrap;}
-.ainfo-v{font-size:13px;font-weight:700;color:#ffffff;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;}
-.ainfo-status{position:absolute;top:10px;right:4px;display:flex;align-items:center;gap:6px;}
+.acard-info{padding:8px 4px 6px;position:relative;min-height:30px;}
+.ainfo-line{font-size:11.5px;font-weight:400;color:rgba(255,255,255,.78);line-height:1.5;padding-right:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* 2차: 한 줄 · 작게 · 볼드 없음 */
+.ainfo-line .sep{color:rgba(151,254,237,.4);margin:0 5px;}
+.acard-date-in{position:absolute;top:8px;right:8px;z-index:15;font-size:10.5px;font-weight:400;line-height:1;padding:4px 8px;border-radius:9999px;background:rgba(7,19,42,.55);color:rgba(255,255,255,.92);font-family:'Inter','Noto Sans KR',sans-serif;pointer-events:none;white-space:nowrap;}   /* 2차: 생성 날짜 = 이미지 박스 안 오른쪽 위 */
+.ainfo-status{position:absolute;top:6px;right:4px;display:flex;align-items:center;gap:6px;}
 .ainfo-status .liked-badge,.ainfo-status .expire-chip{position:static;top:auto;left:auto;right:auto;}
 .ainfo-status .liked-badge{font-size:18px;filter:none;line-height:1;}
 .ainfo-status .expire-chip{background:rgba(151,254,237,.08);backdrop-filter:none;-webkit-backdrop-filter:none;}
@@ -527,12 +531,13 @@ function _infoOf(entry){
   const sn = String((entry && entry.stylistName) || '');
   const all = pl + ' ' + sn;
   // 대상: 트라이온 모델 핏 = 남자/여자 모델, 썸바디 = Other, 그 외(마이 핏·코디핏·옷장코디) = 내 이미지
-  let subject = en ? 'My image' : '내 이미지';
+  //   2차 표기(언어 공통): Mine / M.Model / W.Model / Someone
+  let subject = 'Mine';
   if(src === 'tryon'){
-    if(/여자 모델|Female Model/i.test(all))      subject = en ? 'Female model' : '여자 모델';
-    else if(/남자 모델|Male Model/i.test(all))   subject = en ? 'Male model'   : '남자 모델';
-    else if(/썸바디|Somebody/i.test(all))        subject = 'Other';
-    else if(/모델 핏|Model Fit/i.test(all))      subject = en ? 'Model' : '모델';
+    if(/여자 모델|Female Model/i.test(all))      subject = 'W.Model';
+    else if(/남자 모델|Male Model/i.test(all))   subject = 'M.Model';
+    else if(/썸바디|Somebody/i.test(all))        subject = 'Someone';
+    else if(/모델 핏|Model Fit/i.test(all))      subject = 'Model';
   }
   // 사용목적: 트라이온은 '트라이온 (마이 핏 · 투피스)' 형식 → 착장 종류(투피스 등)만
   let purpose = tPurpose(pl);
@@ -558,7 +563,9 @@ function mkCard(entry) {
   // ─── 2026-11-28 KST · TJ 지시 ─── 이미지 박스에는 이미지만. 정보 4항목·보관일 칩·찜 배지는 박스 밖 하단
   const _en = !!(window.CodiBankI18n && CodiBankI18n.isEn());
   const _info = _infoOf(entry);
-  const _L4 = _en ? ['Date','Purpose','Subject','Created in'] : ['생성날짜','사용목적','대상','생성된 곳'];
+  // 2차: 날짜는 이미지 박스 안 오른쪽 위. 한국어는 '11월28일(토)' 처럼 붙여 씀
+  const _dateTx = (function(){ const t = fmt(entry.createdAt) || ''; const foreign = !!(window.CodiBankI18n && (CodiBankI18n.isEn() || (CodiBankI18n.isForeign && CodiBankI18n.isForeign()))); return foreign ? t : t.replace(/\s+/g, ''); })();
+  const _lineHtml = [_info.purpose, _info.subject, _info.place].filter(Boolean).map(_esc).join('<span class="sep">/</span>');
   wrap.innerHTML = `
     <div class="acard-img-wrap is-loading" id="iw_${entry.id}">
       <div class="acard-skeleton" id="sk_${entry.id}"></div>
@@ -566,6 +573,7 @@ function mkCard(entry) {
         <span class="material-symbols-outlined" style="font-size:32px;color:rgba(216,226,255,.1);">style</span>
       </div>
       <img id="img_${entry.id}" class="acard-img" src="" alt="" style="opacity:0;"/>
+      ${_dateTx ? '<div class="acard-date-in">' + _esc(_dateTx) + '</div>' : ''}
       <!-- 찜 상태 오버레이 (길게 누를 때만 잠깐 표시) -->
       <div class="like-overlay" id="lov_${entry.id}" style="display:none;">
         <span class="like-ov-emoji">${isLiked?'❤️':'🤍'}</span>
@@ -576,12 +584,7 @@ function mkCard(entry) {
         ${(function(){ const d=_expireDaysLeft(entry); if(d===null) return '<div class="expire-chip" id="exp_'+entry.id+'" style="display:none;"></div>'; const warn=d<=2?' warn':''; const label=d<=0?(_en?'Today':'오늘 삭제'):'D-'+d; return '<div class="expire-chip'+warn+'" id="exp_'+entry.id+'" title="'+(_en?'Auto-deleted in '+Math.max(d,0)+' day(s) unless liked':'찜하지 않으면 '+Math.max(d,0)+'일 후 자동 삭제')+'">'+label+'</div>'; })()}
         <div class="liked-badge" id="lbadge_${entry.id}"${isLiked?'':' style="display:none;"'}>❤️</div>
       </div>
-      <div class="ainfo-grid">
-        <span class="ainfo-k">${_L4[0]}</span><span class="ainfo-v">${_esc(fmt(entry.createdAt)) || '-'}</span>
-        <span class="ainfo-k">${_L4[1]}</span><span class="ainfo-v">${_esc(_info.purpose) || '-'}</span>
-        <span class="ainfo-k">${_L4[2]}</span><span class="ainfo-v">${_esc(_info.subject)}</span>
-        <span class="ainfo-k">${_L4[3]}</span><span class="ainfo-v">${_esc(_info.place)}</span>
-      </div>
+      <p class="ainfo-line">${_lineHtml}</p>
     </div>
   `;
   // 길게 누르기(500ms) → 찜 / 짧은 탭 → 모달
