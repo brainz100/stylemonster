@@ -3,6 +3,8 @@
 ═══════════════════════════════════════════════════════════════════════
 📋 수정 이력 (MODIFICATION HISTORY) — 최신순
 ═══════════════════════════════════════════════════════════════════════
+─── 2026-11-29 KST · TJ 지시 ─── ['동의 관리' 메뉴 삭제]
+  '기타' 섹션의 '동의 관리' 메뉴 제거. 선택 동의 설정은 프로필 수정(profile.html) 하단으로 이동.
 ─── 2026-11-28 KST · TJ 지시 ─── [구독플랜 → 회원 플랜 · 통합 이용횟수]
   액션 카드 제목 '구독플랜' → '회원 플랜', 보조 문구 '남은 횟수 확인 · 이용권 구매'.
   통합 이용횟수(CodiBank.credits)가 켜져 있으면 칩 = 무료/12회 이용권/33회 이용권,
@@ -555,14 +557,8 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
        이유: 코디앨범이 풋바 4번째 슬롯으로 이동되어 중복. 풋바에서만 진입 -->
 
   <p class="menu-section" data-i18n="기타">기타</p>
-  <!-- ─── 2026-09-24 KST · TJ 지시 ─── 동의 관리 (선택 동의 변경 · 사진/신체정보 삭제 · 탈퇴 안내) -->
-  <div class="menu-item" onclick="if(window.CodiBankConsent){CodiBankConsent.openManage();}else{location.href='privacy.html';}">
-    <div class="menu-item-left">
-      <span class="material-symbols-outlined mi-lead" style="color:rgba(255,255,255,.4)">fact_check</span>
-      <span data-i18n="동의 관리">동의 관리</span>
-    </div>
-    <span class="material-symbols-outlined" style="color:rgba(255,255,255,.25)">chevron_right</span>
-  </div>
+  <!-- ─── 2026-11-29 KST · TJ 지시 ─── '동의 관리' 메뉴 삭제: 가입 때 이미 받은 동의를 다시 확인받는 것처럼 보여 혼란.
+       선택 동의(서비스 개선 활용) 켜기/끄기는 프로필 수정 하단으로 단순화해 옮김. (2026-09-24 추가분 대체) -->
   <div class="menu-item" onclick="location.href='terms.html'">
     <div class="menu-item-left">
       <span class="material-symbols-outlined mi-lead" style="color:rgba(255,255,255,.4)">description</span>

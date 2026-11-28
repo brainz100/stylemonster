@@ -3056,7 +3056,11 @@ function _cbApplyGlobalEnLabels(){
       '.smc-notice b{color:#97FEED;font-weight:800}' +
       '.smc-notice .row{display:flex;justify-content:space-between;gap:10px}' +
       '.smc-notice .done{opacity:.5;text-decoration:line-through}' +
-      '.smc-notice .hl{color:#fff;font-weight:700}';
+      '.smc-notice .hl{color:#fff;font-weight:700}' +
+      /* 2026-11-29 KST · TJ 지시 — 밝은 배경 페이지(프로필)용: class="light" */
+      '.smc-notice.light{background:#e8f7f4;border-color:#9bd8cf;color:#2c4a63}' +
+      '.smc-notice.light b{color:#0B666A}' +
+      '.smc-notice.light .hl{color:#071952}';
     document.head.appendChild(s);
   }
   var _toastT = null;

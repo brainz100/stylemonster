@@ -71,6 +71,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<!-- 2026-11-29 KST · TJ 지시 — config.js 로드 추가: 하단 '선택 동의' 저장(Supabase 연결 정보)에 필요. 다른 페이지와 동일하게 codibank.js 앞 배치 -->
+<script src="config.js"></script>
 <script src="codibank.js"></script>
 <script src="i18n.js"></script>
 <style>
@@ -195,7 +197,7 @@ header h1{font-size:17px;font-weight:800;}
 <style>@keyframes pcSpin{to{transform:rotate(360deg);}}</style>
 
 <!-- ─── 2026-11-28 KST · TJ 지시 ─── 무료 이용 횟수 안내: 프로필 사진 저장 시 +2회 (조건을 채우면 자동으로 숨김 · codibank.js CodiBank.credits) -->
-<div data-sm-credit-notice="profile" style="display:none;margin:14px 20px 0;"></div>
+<div data-sm-credit-notice="profile" class="light" style="display:none;margin:14px 20px 0;"></div>
 <!-- 프로필 사진 -->
 <div style="display:flex;align-items:center;gap:16px;padding:20px 20px 16px;">
   <div class="photo-ring" style="flex-shrink:0;">
@@ -566,6 +568,23 @@ header h1{font-size:17px;font-weight:800;}
       style="flex:1;padding:14px;border-radius:14px;border:none;background:#071952;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" data-i18n="리셋">리셋</button>
   </div>
 
+</div>
+
+<!-- ─── 2026-11-29 KST · TJ 지시 ─── 선택 동의 설정 (마이페이지 '동의 관리' 메뉴를 없애고 여기로 단순화)
+     · 선택 항목(서비스 개선 활용) 1개만 켜고 끌 수 있음. 필수 항목은 다시 묻지 않고 '가입 시 동의 완료'로만 표시.
+     · 저장: CodiBankConsent.save (기존 동의 값은 그대로 두고 improve 만 변경) -->
+<div id="smConsentBox" style="display:none;margin:0 16px 24px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid #e5e7eb;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:700;color:#111;"><span id="smConsentTitle">서비스 개선 활용 동의</span> <span id="smConsentOpt" style="font-size:11px;font-weight:600;color:#999;">선택</span></div>
+      <div id="smConsentDesc" style="font-size:12px;color:#666;line-height:1.55;margin-top:3px;">생성 이미지와 신체정보를 누구인지 알 수 없게 처리해 추천 품질 개선에 활용해요. 꺼도 서비스 이용에는 제한이 없어요.</div>
+    </div>
+    <button type="button" id="smConsentSw" role="switch" aria-checked="false" aria-labelledby="smConsentTitle" onclick="smToggleImprove()"
+      style="flex-shrink:0;width:50px;height:30px;border-radius:999px;border:none;background:#d1d5db;position:relative;cursor:pointer;transition:background .2s;padding:0;">
+      <span id="smConsentKnob" style="position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s;"></span>
+    </button>
+  </div>
+  <div id="smConsentFoot" style="font-size:11px;color:#999;line-height:1.6;margin-top:10px;padding-top:10px;border-top:1px solid #f0f1f3;"></div>
 </div>
 
 <!-- 플로팅 저장 버튼 -->
@@ -1815,6 +1834,61 @@ window.selGender = function(el) {
   renderBodyTypes(g);
 };
 
+</script>
+
+<script>
+// ─── 2026-11-29 KST · TJ 지시 ─── 프로필 하단 '선택 동의' 스위치 ───
+(function(){
+  function en(){ try{ return !!(window.CodiBankI18n && CodiBankI18n.isEn && CodiBankI18n.isEn()); }catch(_){ return false; } }
+  function cur(){ try{ var u = CodiBank.getCurrentUser && CodiBank.getCurrentUser(); return (u && u.consent) || null; }catch(_){ return null; } }
+  function paint(on){
+    var sw = document.getElementById('smConsentSw'), kn = document.getElementById('smConsentKnob');
+    if(!sw || !kn) return;
+    sw.setAttribute('aria-checked', String(!!on));
+    sw.style.background = on ? '#0B666A' : '#d1d5db';
+    kn.style.left = on ? '23px' : '3px';
+  }
+  function init(){
+    var box = document.getElementById('smConsentBox');
+    if(!box || !window.CodiBankConsent) return;
+    var u = null; try{ u = CodiBank.getCurrentUser && CodiBank.getCurrentUser(); }catch(_){}
+    if(!u || !u.email) return;
+    var c = cur(), E = en();
+    document.getElementById('smConsentTitle').textContent = E ? 'Use for service improvement' : '서비스 개선 활용 동의';
+    document.getElementById('smConsentOpt').textContent = E ? 'Optional' : '선택';
+    document.getElementById('smConsentDesc').textContent = E
+      ? 'Generated images and body info are de-identified and used to improve recommendations. Turning this off does not limit the service.'
+      : '생성 이미지와 신체정보를 누구인지 알 수 없게 처리해 추천 품질 개선에 활용해요. 꺼도 서비스 이용에는 제한이 없어요.';
+    // 날짜는 표시하지 않음: 저장할 때마다 동의 기록 시각(at)이 갱신되어 '가입일'로 보이면 사실과 달라짐
+    var d = '';
+    document.getElementById('smConsentFoot').innerHTML = E
+      ? ('Required consents were completed at sign-up' + (d ? ' (' + d + ')' : '') + '. To withdraw them, please <a href="withdraw.html" style="color:#0B666A;font-weight:700;">delete your account</a>.')
+      : ('필수 동의는 가입할 때 완료됐어요' + (d ? ' (' + d + ')' : '') + '. 필수 동의를 철회하려면 <a href="withdraw.html" style="color:#0B666A;font-weight:700;">회원탈퇴</a>를 이용해 주세요.');
+    state = Object.assign({}, (c && c.items) || {});
+    paint(!!state.improve);
+    box.style.display = 'block';
+  }
+  var busy = false, state = null;   // state: 이 화면에서 마지막으로 저장에 성공한 동의 값
+  window.smToggleImprove = async function(){
+    if(busy || !window.CodiBankConsent) return;
+    var items = Object.assign({}, state || (cur() || {}).items || {});
+    var next = !items.improve;
+    // 필수 항목은 건드리지 않음: 가입 때 동의한 값 그대로(기록이 없으면 동의한 것으로 유지) 두고 선택 항목만 바꿈
+    (CodiBankConsent.ITEMS || []).forEach(function(it){ if(it.req && items[it.key] === undefined) items[it.key] = true; });
+    items.improve = next;
+    busy = true; paint(next);
+    try{
+      await CodiBankConsent.save(items, 'profile');
+      state = items;
+      if(typeof showToast === 'function') showToast(en() ? (next ? 'Consent turned on' : 'Consent turned off') : (next ? '동의를 켰어요' : '동의를 껐어요'));
+    }catch(e){
+      paint(!next);
+      if(typeof showToast === 'function') showToast(en() ? 'Could not save. Please try again.' : '저장하지 못했어요. 다시 시도해 주세요.');
+    }
+    busy = false;
+  };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(init, 400); }); else setTimeout(init, 400);
+})();
 </script>
 </body>
 </html>
