@@ -32,7 +32,7 @@ window.CODIBANK_CONFIG = {
 //  pg         : 포트원 콘솔 → 채널 관리에서 만든 채널의 PG 값 (예: 'tosspayments', 'html5_inicis')
 //  ※ REST API Key / Secret 은 여기에 넣지 않습니다 → Render 환경변수 PORTONE_IMP_KEY / PORTONE_IMP_SECRET
 window.PORTONE_CONFIG = {
-  merchantId: "",          // ← 고객사 식별코드를 따옴표 안에 넣으세요 (예: "imp12345678")
+  merchantId: "imp37450880",          // ← 고객사 식별코드를 따옴표 안에 넣으세요 (예: "imp12345678")
   pg: "tosspayments",      // ← 채널 관리의 PG 값으로 맞추세요
 };
 // ─────────────────────────────────────────────────────────────────────────
