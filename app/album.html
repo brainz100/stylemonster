@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <!--
 ═══════════════════════════════════════════════════════════════════════
+─── 2026-11-28 KST · TJ 지시 ─── [이미지 박스 = 생성 이미지만 / 정보는 박스 밖 하단]
+  [원인] ① 이미지 박스가 16:9 고정 + cover 라 생성 이미지(3:2 등)의 위·아래가 잘림
+         ② 이미지 위에 출처 태그(좌하단)·보관일 칩(우상단)·찜 배지(좌상단)가 겹쳐 이미지를 가림
+  [수정] ① 이미지 박스: 고정 비율 제거 → 이미지 원본 비율 그대로 전체 표시(잘림 없음).
+            로딩 중에만 3:2 자리 확보, 세로로 긴 이미지는 화면 높이 80% 이내로 축소.
+         ② 이미지 위 텍스트·배지 전부 제거(길게 누를 때 잠깐 뜨는 찜 표시만 유지).
+         ③ 정보는 이미지 박스 밖 하단에 4항목: 생성날짜 · 사용목적 · 대상(내 이미지/남자 모델/여자 모델/Other) · 생성된 곳.
+            보관일 칩(D-n)·찜(❤️)은 정보 영역 오른쪽 위로 이동. 기존 '✦ 스타일리스트' 줄은 4항목으로 대체.
+         ④ 대상 판별(저장 데이터 변경 없이 앨범에서 계산): 트라이온 모델 핏 = 남자/여자 모델, 썸바디 = Other, 그 외 = 내 이미지.
 ─── 2026-05-09 KST · TJ 지시 v33 ─── [가로 카드 디자인 + 트라이온 통합]
   [원인] 이전: 2열 grid + portrait 카드(10/16) — 가로 이미지(정+후면)이
          portrait 카드에 cover로 들어가서 좌측 절반(또는 단색)만 보임
@@ -291,6 +300,22 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
 .src-tag.src-tryon{background:rgba(180,26,106,.85);}
 .src-tag.src-aicloset{background:rgba(106,31,180,.85);}
 </style>
+<style id="sm-album-1128">
+/* ─── 2026-11-28 KST · TJ 지시 ─── 이미지 박스 = 생성 이미지만 / 정보는 박스 밖 하단 ─── */
+.acard{background:transparent;border:none;box-shadow:none;border-radius:0;overflow:visible;}
+.acard-img-wrap{aspect-ratio:auto;border:1.5px solid #ffffff;border-bottom:1.5px solid #ffffff;border-radius:1rem;box-shadow:0 4px 16px rgba(0,0,0,.18),0 1px 4px rgba(0,0,0,.12);}
+.acard-img-wrap.is-loading{aspect-ratio:3/2;}                 /* 로딩 중 자리 확보 */
+.acard-img{width:100%;height:auto;max-height:80vh;object-fit:contain;}   /* 원본 비율 그대로 전체 표시 */
+.acard-img-wrap.is-loading .acard-img{height:100%;}
+.acard-info{padding:10px 4px 6px;position:relative;}
+.ainfo-grid{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:5px;align-items:baseline;padding-right:74px;}
+.ainfo-k{font-size:10.5px;font-weight:700;color:rgba(151,254,237,.6);letter-spacing:.02em;white-space:nowrap;}
+.ainfo-v{font-size:13px;font-weight:700;color:#ffffff;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;}
+.ainfo-status{position:absolute;top:10px;right:4px;display:flex;align-items:center;gap:6px;}
+.ainfo-status .liked-badge,.ainfo-status .expire-chip{position:static;top:auto;left:auto;right:auto;}
+.ainfo-status .liked-badge{font-size:18px;filter:none;line-height:1;}
+.ainfo-status .expire-chip{background:rgba(151,254,237,.08);backdrop-filter:none;-webkit-backdrop-filter:none;}
+</style>
 </head>
 <body>
 
@@ -493,6 +518,36 @@ async function resolveImg(ref) {
   return r;
 }
 
+// ─── 2026-11-28 KST · TJ 지시 ─── 카드 하단 정보 4항목 계산 (저장 데이터는 그대로, 표시만 계산)
+function _esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[m]; }); }
+function _infoOf(entry){
+  const en = !!(window.CodiBankI18n && CodiBankI18n.isEn());
+  const src = _srcOf(entry);
+  const pl = String((entry && entry.purposeLabel) || '');
+  const sn = String((entry && entry.stylistName) || '');
+  const all = pl + ' ' + sn;
+  // 대상: 트라이온 모델 핏 = 남자/여자 모델, 썸바디 = Other, 그 외(마이 핏·코디핏·옷장코디) = 내 이미지
+  let subject = en ? 'My image' : '내 이미지';
+  if(src === 'tryon'){
+    if(/여자 모델|Female Model/i.test(all))      subject = en ? 'Female model' : '여자 모델';
+    else if(/남자 모델|Male Model/i.test(all))   subject = en ? 'Male model'   : '남자 모델';
+    else if(/썸바디|Somebody/i.test(all))        subject = 'Other';
+    else if(/모델 핏|Model Fit/i.test(all))      subject = en ? 'Model' : '모델';
+  }
+  // 사용목적: 트라이온은 '트라이온 (마이 핏 · 투피스)' 형식 → 착장 종류(투피스 등)만
+  let purpose = tPurpose(pl);
+  if(src === 'tryon'){
+    const m = pl.match(/\(([^)]*)\)/);
+    const parts = m ? m[1].split('·').map(function(x){ return x.trim(); }).filter(Boolean) : [];
+    const mode = parts.length > 1 ? parts[parts.length - 1] : '';
+    purpose = mode ? ((en && window._cbI18n && window._cbI18n[mode]) || mode) : (en ? 'Try-On' : '트라이온 착장');
+  } else if(!pl){
+    purpose = (src === 'aicloset') ? (en ? 'Closet Outfit' : '옷장코디') : '';
+  }
+  const place = (_SRC_LABEL[src] || ['', ''])[en ? 1 : 0];
+  return { purpose: purpose, subject: subject, place: place };
+}
+
 function mkCard(entry) {
   const wrap = document.createElement('div');
   wrap.className = 'acard';
@@ -500,27 +555,33 @@ function mkCard(entry) {
   const sCity = entry.stylistCity || '';
   const stylistText = sName ? (sName + (sCity ? ' · ' + sCity : '')) : '';
   const isLiked = entry.liked || false;
+  // ─── 2026-11-28 KST · TJ 지시 ─── 이미지 박스에는 이미지만. 정보 4항목·보관일 칩·찜 배지는 박스 밖 하단
+  const _en = !!(window.CodiBankI18n && CodiBankI18n.isEn());
+  const _info = _infoOf(entry);
+  const _L4 = _en ? ['Date','Purpose','Subject','Created in'] : ['생성날짜','사용목적','대상','생성된 곳'];
   wrap.innerHTML = `
-    <div class="acard-img-wrap">
+    <div class="acard-img-wrap is-loading" id="iw_${entry.id}">
       <div class="acard-skeleton" id="sk_${entry.id}"></div>
       <div class="acard-placeholder" id="ph_${entry.id}" style="display:none;">
         <span class="material-symbols-outlined" style="font-size:32px;color:rgba(216,226,255,.1);">style</span>
       </div>
       <img id="img_${entry.id}" class="acard-img" src="" alt="" style="opacity:0;"/>
-      <div class="src-tag src-${_srcOf(entry)}">${(_SRC_LABEL[_srcOf(entry)]||['',''])[(window.CodiBankI18n&&CodiBankI18n.isEn())?1:0]}</div>
-      <!-- 찜 상태 오버레이 (길게 누를 때 표시) -->
+      <!-- 찜 상태 오버레이 (길게 누를 때만 잠깐 표시) -->
       <div class="like-overlay" id="lov_${entry.id}" style="display:none;">
         <span class="like-ov-emoji">${isLiked?'❤️':'🤍'}</span>
       </div>
-      <!-- 찜 배지 (이미 찜한 경우 상단에 표시) -->
-      ${isLiked ? '<div class="liked-badge" id="lbadge_'+entry.id+'">❤️</div>' : '<div class="liked-badge" id="lbadge_'+entry.id+'" style="display:none;">❤️</div>'}
-      <!-- 2026-07-02 KST · TJ 지시 — 미찜 코디 남은 보관일 칩 (D-2 이하 경고색) -->
-      ${(function(){ const d=_expireDaysLeft(entry); if(d===null) return '<div class="expire-chip" id="exp_'+entry.id+'" style="display:none;"></div>'; const warn=d<=2?' warn':''; const label=d<=0?(window.CodiBankI18n&&CodiBankI18n.isEn()?'Today':'오늘 삭제'):'D-'+d; return '<div class="expire-chip'+warn+'" id="exp_'+entry.id+'" title="'+(window.CodiBankI18n&&CodiBankI18n.isEn()?'Auto-deleted in '+Math.max(d,0)+' day(s) unless liked':'찜하지 않으면 '+Math.max(d,0)+'일 후 자동 삭제')+'">'+label+'</div>'; })()}
     </div>
     <div class="acard-info">
-      <p class="acard-date">${fmt(entry.createdAt)}</p>
-      <p class="acard-purpose">${tPurpose(entry.purposeLabel)}</p>
-      ${stylistText ? '<p class="acard-stylist">✦ ' + stylistText + '</p>' : ''}
+      <div class="ainfo-status">
+        ${(function(){ const d=_expireDaysLeft(entry); if(d===null) return '<div class="expire-chip" id="exp_'+entry.id+'" style="display:none;"></div>'; const warn=d<=2?' warn':''; const label=d<=0?(_en?'Today':'오늘 삭제'):'D-'+d; return '<div class="expire-chip'+warn+'" id="exp_'+entry.id+'" title="'+(_en?'Auto-deleted in '+Math.max(d,0)+' day(s) unless liked':'찜하지 않으면 '+Math.max(d,0)+'일 후 자동 삭제')+'">'+label+'</div>'; })()}
+        <div class="liked-badge" id="lbadge_${entry.id}"${isLiked?'':' style="display:none;"'}>❤️</div>
+      </div>
+      <div class="ainfo-grid">
+        <span class="ainfo-k">${_L4[0]}</span><span class="ainfo-v">${_esc(fmt(entry.createdAt)) || '-'}</span>
+        <span class="ainfo-k">${_L4[1]}</span><span class="ainfo-v">${_esc(_info.purpose) || '-'}</span>
+        <span class="ainfo-k">${_L4[2]}</span><span class="ainfo-v">${_esc(_info.subject)}</span>
+        <span class="ainfo-k">${_L4[3]}</span><span class="ainfo-v">${_esc(_info.place)}</span>
+      </div>
     </div>
   `;
   // 길게 누르기(500ms) → 찜 / 짧은 탭 → 모달
@@ -571,7 +632,7 @@ function mkCard(entry) {
     const ph  = document.getElementById('ph_'  + entry.id);
     if (!src) { if(sk) sk.style.display='none'; if(ph) ph.style.display='flex'; return; }
     if (!img) return;
-    img.onload  = () => { img.style.opacity='1'; if(sk) sk.style.display='none'; };
+    img.onload  = () => { img.style.opacity='1'; if(sk) sk.style.display='none'; const iw = document.getElementById('iw_' + entry.id); if(iw) iw.classList.remove('is-loading'); };   // 2026-11-28: 로드 후 원본 비율로
     img.onerror = () => {
       // 이미지 로드 실패 시 백엔드 URL로 재시도
       if(!img.dataset.retried && !src.startsWith('data:')){
