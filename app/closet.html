@@ -14,6 +14,33 @@
 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+─── 2026-11-28 KST · TJ 지시 (2차 · 코디핏 도시 선택 → 1장 생성) ───
+  배경: 추천 스타일 모델 상향(medium)으로 장당 비용 상승 → '이미지 1장 = 1회 차감'. 자동 2장 생성 폐기.
+  ① STEP 3 에 '세계 패션도시' 선택 버튼 7개(서울·뉴욕·파리·밀라노·런던·두바이·상파울루) 추가 (#smCityPick).
+     도시 1개를 고른 뒤 '코디핏 요청' → 그 도시 스타일 1장만 생성(_force_city = 선택 도시).
+     기본 선택 = 접속 지역의 대표 도시(한국 = 서울). 선택은 기기에 기억(localStorage sm_codifit_city).
+  ② 아래 1차의 'Seoul Style / New York Style' 탭은 표시하지 않음(도시가 1개이므로). 문구 아래에 'Seoul Style' 식 표기만 남김.
+  ③ 생성 완료 후 다른 도시를 고르면 '코디핏 요청' 버튼이 다시 활성화(S._configDirty) → 재요청 시 새 1장(1회 차감).
+  ④ 생성 중에는 도시 버튼 잠금 + 저장 상태 복원(_codifitRestoreState) 건너뜀(이전 도시 상태가 새 요청을 덮어쓰지 않게).
+     사용량 차감은 기존 규칙 그대로(카드 1장 성공 = 1회) → 요청 1회 = 1회.
+  ※ 1차의 큰 카드(1:1.6)·정면/후면 토글·팝업 제거·분석 호출 중단·medium·계절별 기준 온도는 그대로.
+
+─── 2026-11-28 KST · TJ 지시 (코디핏 2장 탭 카드 — 테스트 단계 단순화) ───
+  ① 생성 수 4장(도시×2) → 2장(도시별 1장: 한국 접속 = 서울 1 · 뉴욕 1). getGridCities/computeGridCities.
+  ② 2×2 그리드 → 큰 카드 1장(세로 1:1.6) + 겹치는 탭 2개('Seoul Style' / 'New York Style').
+     탭을 누르면 해당 도시의 큰 이미지로 전환. 이미지 위 문구 'How about this style?'.
+     정면/후면 토글은 카드 아래쪽에 그대로 제공(같은 이미지의 좌=정면 · 우=후면 영역 전환).
+  ③ 카드 탭 시 열리던 확대 팝업(프리뷰) 단계 제거 → '크게 보기'(3rd 박스)·보고서 버튼도 이 흐름에서는 나오지 않음.
+  ④ 스타일링 분석(/api/ai/styling/analysis) 호출 중단 — 팝업·3rd 가 유일한 호출 경로였으므로 호출 자체가 사라짐.
+     이에 따라 AI옷장 추천코디 저장(_saveCodiToAiCloset)도 이 흐름에서는 하지 않음.
+  ⑤ 화질: gpt-image-2 low → medium (config.js codifitQuality: 'low' | 'medium' 으로 전환 가능, 기본 medium).
+  ⑥ 사용량: 기존 규칙 유지(카드 1장 성공 = 1회 차감) → 요청 1회에 2회 차감(이전 4회).
+  ⑦ 코디앨범: 탭으로 본 카드를 자동 저장(이전 '크게 보기' 시 자동 저장과 같은 규칙).
+  ⑧ 코디 기준 온도(서버로 보내는 weather.temp) — 코디 날짜의 월 기준:
+     5~8월 = 그날 최고기온 / 11~2월 = 최저기온 + 2°C / 3~4월·9~10월 = (최고+최저)/2.
+     (이전: 계절 무관 최고 − 2°C). window._smCodiBaseTemp, 구 단일 흐름(generateStyling)도 같은 함수 사용.
+  ※ 되돌리기: config.js 에 codifitTwoCard:false → 이전 4장 흐름 그대로 동작(코드 보존).
+
 ─── 2026-09-22 KST · TJ 지시 (카테고리 개편 v2) ───
   코트/자켓/패딩 → 겉옷(outer) 단일 키, 카디건 → 상의(top). CAT_SUBSTITUTE_MAP · 추천 팔레트 키 ·
   pickOutfit · 유사도 SUB 맵 · _outerSet/_topSet 을 outer 기준으로 정리 (aicloset.html 과 동일 로직).
@@ -3029,6 +3056,50 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
   box-shadow:0 10px 30px rgba(0,0,0,.30) !important; transition: --sm-loader-color .45s ease, box-shadow .45s ease, border-color .45s ease;
 }
 .step-a-wrap{ overflow:hidden; }
+/* ─── 2026-11-28 KST · TJ 지시 ─── 코디핏 2장 탭 카드 ───────────────────────────
+   큰 카드 1장(5:8 = 1:1.6) + 겹치는 탭 2개. 탭/카드 전환은 .sm-active, 정면/후면은 .sm-pose-back */
+.sm-style-head{ display:none; text-align:center; font-size:18px; font-weight:800; color:#fff; letter-spacing:-.01em; line-height:1.3; margin:0 0 14px; font-family:'Inter','Noto Sans KR',sans-serif; }
+.sm-style-tabs{ display:none; align-items:flex-end; padding:0 14px; position:relative; z-index:2; margin-bottom:-2px; }
+.sm-two-on .sm-style-head{ display:block; }
+.sm-two-on .sm-style-tabs{ display:flex; }
+.sm-style-tab{ flex:1; min-width:0; padding:10px 8px 12px; margin-right:-12px; border:2px solid rgba(151,254,237,.16); border-bottom:none; border-radius:16px 16px 0 0;
+  background:#0A1030; color:rgba(216,226,255,.5); font-size:13px; font-weight:700; letter-spacing:.01em; cursor:pointer; font-family:'Inter','Noto Sans KR',sans-serif;
+  position:relative; z-index:1; transform:translateY(5px); transition:transform .2s ease,color .2s ease,background .2s ease,border-color .2s ease; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-tap-highlight-color:transparent; }
+.sm-style-tab:last-child{ margin-right:0; }
+.sm-style-tab.on{ z-index:3; transform:translateY(0); padding-top:13px; background:#0B1238; color:#97FEED; font-weight:800; border-color:rgba(151,254,237,.5); box-shadow:0 -8px 20px rgba(0,0,0,.28); }
+.sm-style-tab .sm-tab-dot{ display:inline-block; width:6px; height:6px; border-radius:50%; margin-left:6px; vertical-align:middle; background:rgba(151,254,237,.7); animation:smTabDot 1s ease-in-out infinite; }
+.sm-style-tab .sm-tab-dot.err{ background:#f87171; animation:none; }
+@keyframes smTabDot{ 0%,100%{opacity:.25} 50%{opacity:1} }
+.step-a-grid.sm-two{ grid-template-columns:1fr; gap:0; }
+.step-a-grid.sm-two .step-a-card{ display:none; border:none; border-radius:0; cursor:default; }
+.step-a-grid.sm-two .step-a-card:hover{ transform:none; }
+.step-a-grid.sm-two .step-a-card.sm-active{ display:block; }
+.step-a-grid.sm-two .card-city-badge, .step-a-grid.sm-two .card-selected-check{ display:none; }
+.step-a-grid.sm-two .card-img{ transition:object-position .45s ease; }
+.step-a-grid.sm-two .step-a-card.sm-pose-back .card-img{ object-position:88% center; }
+.step-a-grid.sm-two .card-spinner{ width:34px; height:34px; border-width:3px; }
+.step-a-grid.sm-two .card-loading span{ font-size:12px !important; }
+.sm-style-city{ display:none; text-align:center; font-size:11px; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:#97FEED; margin:-8px 0 14px; font-family:'Inter','Noto Sans KR',sans-serif; }
+.sm-two-on .sm-style-city{ display:block; }
+/* ─── 2026-11-28 KST · TJ 지시 (2차) ─── STEP 3 세계 패션도시 선택 버튼 */
+.sm-city-pick{ margin:0 0 14px; }
+.sm-city-pick-label{ font-size:12px; font-weight:700; color:rgba(255,255,255,.72); margin:0 0 8px; }
+.sm-city-chips{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.sm-city-chip{ min-height:52px; padding:7px 2px; border-radius:14px; border:1.5px solid rgba(151,254,237,.2); background:rgba(151,254,237,.04); color:rgba(216,226,255,.72);
+  cursor:pointer; font-family:'Inter','Noto Sans KR',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  transition:background .2s,border-color .2s,color .2s,box-shadow .2s; -webkit-tap-highlight-color:transparent; }
+.sm-city-chip .ko{ font-size:14px; font-weight:800; line-height:1.1; letter-spacing:-.01em; white-space:nowrap; }
+.sm-city-chip .en{ font-size:8px; font-weight:700; line-height:1; letter-spacing:.1em; text-transform:uppercase; opacity:.6; white-space:nowrap; }
+.sm-city-chip.on{ background:#0B666A; border-color:#97FEED; color:#fff; box-shadow:0 0 0 3px rgba(151,254,237,.12); }
+.sm-city-chip.on .en{ opacity:.85; }
+.sm-city-chip:active{ transform:scale(.97); }
+.sm-city-chips.locked .sm-city-chip{ pointer-events:none; opacity:.45; }
+.sm-city-chips.locked .sm-city-chip.on{ opacity:1; }
+.sm-pose-toggle{ position:absolute; left:0; right:0; bottom:14px; display:flex; justify-content:center; gap:8px; z-index:6; pointer-events:none; }
+.sm-pose-toggle.hidden{ display:none; }
+.sm-pose-btn{ pointer-events:auto; font-size:12px; font-weight:700; padding:8px 24px; border-radius:999px; border:1px solid rgba(151,254,237,.3); background:rgba(5,16,48,.78); color:rgba(151,254,237,.85);
+  cursor:pointer; transition:all .2s; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); font-family:inherit; }
+.sm-pose-btn.on{ background:linear-gradient(135deg,#0E9D8E 0%,#097E72 100%); color:#fff; border-color:transparent; box-shadow:0 2px 8px rgba(14,157,142,.4); }
 .sm-glow-on{
   border-color:transparent !important;
   background:linear-gradient(165deg,#0B1238 0%,#050A24 100%) padding-box,
@@ -3195,6 +3266,11 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
       <h3 class="text-[18px] font-bold text-white tracking-tight mt-0.5" data-i18n="스타일링 추천받기">스타일링 추천받기</h3>
       <p class="text-[12px] mt-0.5" style="color:rgba(255,255,255,0.5);" data-i18n="코디핏 요청을 클릭하세요">코디핏 요청을 클릭하세요</p>
     </div>
+    <!-- ─── 2026-11-28 KST · TJ 지시 (2차) ─── 세계 패션도시 선택 (1개 선택 → 그 도시 스타일 1장 생성) ─── -->
+    <div id="smCityPick" class="sm-city-pick">
+      <p id="smCityPickLabel" class="sm-city-pick-label">스타일몬스터가 선정한 세계 패션도시 중 하나를 선택하세요</p>
+      <div id="smCityChips" class="sm-city-chips" role="radiogroup" aria-labelledby="smCityPickLabel"></div>
+    </div>
     <button id="aiCallBtn" type="button" class="w-full flex items-center px-8 active:scale-[0.98] transition-all"
       style="min-height:80px;border-radius:18px;background:transparent;border:1.5px solid #35A29F;box-shadow:none;position:relative;overflow:hidden;cursor:pointer;transition:background 0.3s,border 0.3s,box-shadow 0.3s;">
       <span id="aiCallGlow" style="position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(151,254,237,0.0) 0%,transparent 60%);pointer-events:none;transition:background 0.3s;"></span>
@@ -3350,9 +3426,18 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
       <div id="stepAGrid" class="step-section hidden">
         <!-- ─── 2026-07-03 KST · TJ 지시 ─── '마음에 드는 스타일링 1개를 선택하세요' 텍스트 삭제 ─── -->
         <!-- ─── 2026-05-14 KST · TJ 보고 1번 ─── 4개 카드 위 오버레이 (position: relative 부모) ─── -->
+        <!-- ─── 2026-11-28 KST · TJ 지시 ─── 2장 탭 카드: 문구 + 겹치는 탭 (2장 모드에서만 표시) ─── -->
+        <h3 id="smStyleHead" class="sm-style-head">How about this style?</h3>
+        <p id="smStyleCity" class="sm-style-city"></p>
+        <div id="smStyleTabs" class="sm-style-tabs" role="tablist"></div>
         <div class="step-a-wrap" style="position:relative;">
           <div class="step-a-grid" id="stepACards">
-            <!-- 4개 카드는 JS에서 동적 생성 -->
+            <!-- 카드는 JS에서 동적 생성 (2장 모드: 활성 탭의 카드 1장만 표시) -->
+          </div>
+          <!-- 2026-11-28 KST · TJ 지시 — 정면/후면 토글 (2장 모드, 이미지 준비 후 표시) -->
+          <div id="smPoseToggle" class="sm-pose-toggle hidden">
+            <button type="button" class="sm-pose-btn on" data-pose="front">정면</button>
+            <button type="button" class="sm-pose-btn" data-pose="back">후면</button>
           </div>
           <!-- ─── 2026-05-16 KST · TJ 지시 4번 ─── 통짜 불투명 박스(테두리 없음) ───
                이전: 4개 cell이 각 카드를 개별 마스크 → 순차 공개
@@ -7204,6 +7289,8 @@ async function updateVTO(opts={}){
       //         (한낮 활동 기준 — 옷차림 결정의 핵심 지표)
       //   화면 표시(weather UI)는 최저/최고 그대로 노출 — 별건.
       const _baseTemp = (function(){
+        // 2026-11-28 KST · TJ 지시 — 계절별 기준 온도(5~8월 최고 / 11~2월 최저+2 / 봄·가을 평균)
+        try{ if(typeof window._smCodiBaseTemp === 'function') return window._smCodiBaseTemp(S.wx || {}); }catch(_){}
         try{
           const _tMax = Number.isFinite(Number(S.wx?.tempMax)) ? Number(S.wx.tempMax) : null;
           if(_tMax !== null) return Math.round((_tMax - 2) * 10) / 10;
@@ -10735,6 +10822,12 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     };
     const pair = REGION_TWO_CITIES[region] || REGION_TWO_CITIES['아시아'];
     const c1 = pair[0], c2 = pair[1];
+    // ─── 2026-11-28 KST · TJ 지시 ─── 2장 모드: 도시별 1장 (탭 라벨 = 'Seoul Style' 등)
+    //     (2차) 사용자가 고른 도시 1개만. 고르지 않았으면 접속 지역 대표 도시(c1).
+    if(_smTwo()){
+      const _sel = (_SM_CITIES.indexOf(_smCityChoice) >= 0) ? _smCityChoice : c1;
+      return [ { key: 'A', city: _sel, label: _sel, tab: _smTabLabel(_sel) } ];
+    }
     // 4장 = 도시1 A/B + 도시2 A/B (라벨 '도시 A' / '도시 B')
     return [
       { key: 'A', city: c1, label: c1 + ' A' },
@@ -10745,7 +10838,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
   }
   function getGridCities(){
     // startStepA에서 결정된 배열 재사용 (모달/STEP B/C가 같은 도시 참조)
-    if(flow.gridCities && flow.gridCities.length === 4) return flow.gridCities;
+    if(flow.gridCities && flow.gridCities.length === (_smTwo() ? 1 : 4)) return flow.gridCities;   // 2026-11-28 (2차): 도시 선택 모드는 1개
     flow.gridCities = computeGridCities();
     return flow.gridCities;
   }
@@ -10762,6 +10855,175 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     modalCurrentPose: 'front',
     busy: false,
   };
+
+  // ═══ 2026-11-28 KST · TJ 지시 ═══ 코디핏 2장 탭 카드 ═══════════════════════════
+  //   config.js: codifitTwoCard(false 면 이전 4장 흐름) · codifitQuality('low'|'medium', 기본 medium)
+  function _smTwo(){ try{ return !(window.CODIBANK_CONFIG && window.CODIBANK_CONFIG.codifitTwoCard === false); }catch(_){ return true; } }
+  function _smQuality(){
+    try{
+      if(!_smTwo()) return 'low';
+      const q = String((window.CODIBANK_CONFIG && window.CODIBANK_CONFIG.codifitQuality) || 'medium').toLowerCase();
+      return (q === 'low' || q === 'medium') ? q : 'medium';
+    }catch(_){ return 'medium'; }
+  }
+  const _SM_CITY_EN = { '서울':'Seoul', '뉴욕':'New York', '파리':'Paris', '밀라노':'Milan', '런던':'London', '두바이':'Dubai', '상파울루':'São Paulo', '도쿄':'Tokyo' };
+  function _smTabLabel(city){ return (_SM_CITY_EN[city] || String(city || '')) + ' Style'; }
+  // ─── 2026-11-28 KST · TJ 지시 (2차) ─── 세계 패션도시 선택 ───
+  //   서버(_force_city)가 이미 쓰고 있는 7개 도시만 노출.
+  const _SM_CITIES = ['서울', '뉴욕', '파리', '밀라노', '런던', '두바이', '상파울루'];
+  let _smCityChoice = null;
+  try{ const _c = localStorage.getItem('sm_codifit_city'); if(_SM_CITIES.indexOf(_c) >= 0) _smCityChoice = _c; }catch(_){}
+  function _smCurrentCity(){
+    if(_SM_CITIES.indexOf(_smCityChoice) >= 0) return _smCityChoice;
+    try{ const a = computeGridCities(); if(a && a[0] && a[0].city) return a[0].city; }catch(_){}
+    return '서울';
+  }
+  function _smRenderCityChips(){
+    const wrap = $('smCityPick'), box = $('smCityChips'); if(!box) return;
+    if(!_smTwo()){ if(wrap) wrap.style.display = 'none'; return; }
+    if(wrap) wrap.style.display = '';
+    const en = !!(window._cbFor && window._cbFor());
+    const lb = $('smCityPickLabel');
+    if(lb && en) lb.textContent = 'Pick one of our featured fashion cities';
+    const cur = _smCurrentCity();
+    if(!box.children.length){
+      _SM_CITIES.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sm-city-chip'; b.dataset.city = c; b.setAttribute('role', 'radio');
+        const eng = _SM_CITY_EN[c] || c;
+        const a1 = document.createElement('span'); a1.className = 'ko'; a1.textContent = en ? eng : c;
+        b.appendChild(a1);
+        if(!en){ const a2 = document.createElement('span'); a2.className = 'en'; a2.textContent = eng; b.appendChild(a2); }
+        b.addEventListener('click', () => _smPickCity(c));
+        box.appendChild(b);
+      });
+    }
+    box.querySelectorAll('.sm-city-chip').forEach(b => {
+      const on = b.dataset.city === cur;
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  function _smPickCity(c){
+    if(_SM_CITIES.indexOf(c) < 0 || flow.busy) return;
+    const prev = _smCurrentCity();
+    _smCityChoice = c;
+    try{ localStorage.setItem('sm_codifit_city', c); }catch(_){}
+    _smRenderCityChips();
+    if(prev !== c){
+      // 도시가 바뀌면 '코디핏 요청' 버튼을 다시 활성화 (생성 완료 후에도 다른 도시로 재요청 가능)
+      try{ if(window.S) window.S._configDirty = true; }catch(_){}
+      try{ if(typeof updateAiCallBtn === 'function') updateAiCallBtn(); }catch(_){}
+    }
+  }
+  function _smLockCityChips(lock){ const box = $('smCityChips'); if(box) box.classList.toggle('locked', !!lock); }
+  // 코디 기준 온도 — 코디 날짜의 월 기준 (TJ 지시)
+  //   5~8월: 최고기온 / 11~2월: 최저기온 + 2°C / 3~4월·9~10월: (최고+최저)/2
+  //   예보 값이 없으면 있는 값(현재기온)으로 폴백
+  function _smCodiBaseTemp(wx){
+    wx = wx || {};
+    const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
+    const tMax = num(wx.tempMax), tMin = num(wx.tempMin), tCur = num(wx.temp);
+    let m = (new Date()).getMonth() + 1;
+    try{
+      const k = String((typeof getSelectedDateKey === 'function') ? getSelectedDateKey() : '');
+      const mm = parseInt(k.slice(5, 7), 10);
+      if(mm >= 1 && mm <= 12) m = mm;
+    }catch(_){}
+    let base = null;
+    if(m >= 5 && m <= 8)        base = (tMax !== null) ? tMax : tCur;
+    else if(m >= 11 || m <= 2)  base = (tMin !== null) ? (tMin + 2) : tCur;
+    else                        base = (tMax !== null && tMin !== null) ? (tMax + tMin) / 2 : (tMax !== null ? tMax : (tMin !== null ? tMin : tCur));
+    if(base === null) return wx.temp;
+    return Math.round(base * 10) / 10;
+  }
+  try{ window._smCodiBaseTemp = _smCodiBaseTemp; }catch(_){}
+
+  function _smRenderTabs(){
+    const box = $('smStyleTabs'); if(!box) return;
+    const sec = $('stepAGrid'); const grid = $('stepACards');
+    if(!_smTwo()){ if(sec) sec.classList.remove('sm-two-on'); if(grid) grid.classList.remove('sm-two'); box.innerHTML = ''; return; }
+    if(sec) sec.classList.add('sm-two-on');
+    if(grid) grid.classList.add('sm-two');
+    const cities = getGridCities();
+    const active = (flow._smActiveTab | 0);
+    box.innerHTML = '';
+    // (2차) 도시가 1개면 탭 없음 — 문구 아래에 'Seoul Style' 표기만
+    const _cityEl = $('smStyleCity');
+    if(_cityEl) _cityEl.textContent = (cities.length === 1) ? (cities[0].tab || _smTabLabel(cities[0].city)) : '';
+    box.style.display = (cities.length < 2) ? 'none' : '';
+    if(cities.length < 2) return;
+    cities.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sm-style-tab' + (i === active ? ' on' : '');
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === active ? 'true' : 'false');
+      b.dataset.idx = String(i);
+      b.appendChild(document.createTextNode(c.tab || _smTabLabel(c.city)));
+      const st = (flow._smCardState || {})[i];
+      if(st === 'loading' || st === 'error'){
+        const dot = document.createElement('span'); dot.className = 'sm-tab-dot' + (st === 'error' ? ' err' : ''); b.appendChild(dot);
+      }
+      b.onclick = () => { flow._smUserTabbed = true; _smActivateTab(i); };
+      box.appendChild(b);
+    });
+  }
+  function _smSetPose(pose){
+    flow._smPose = (pose === 'back') ? 'back' : 'front';
+    document.querySelectorAll('#stepACards .step-a-card').forEach(c => c.classList.toggle('sm-pose-back', flow._smPose === 'back'));
+    document.querySelectorAll('#smPoseToggle .sm-pose-btn').forEach(b => b.classList.toggle('on', b.dataset.pose === flow._smPose));
+  }
+  function _smActivateTab(idx){
+    if(!_smTwo()) return;
+    flow._smActiveTab = idx | 0;
+    document.querySelectorAll('#stepACards .step-a-card').forEach(c => c.classList.toggle('sm-active', String(c.dataset.idx) === String(flow._smActiveTab)));
+    _smSetPose('front');
+    _smRenderTabs();
+    const card = (flow.stepACards || [])[flow._smActiveTab];
+    const tg = $('smPoseToggle');
+    if(tg) tg.classList.toggle('hidden', !(card && card.imageUrl));
+    if(card && card.imageUrl) _smSaveCardToAlbum(card);
+  }
+  // 탭으로 본 카드 → 코디앨범 자동 저장 (동일 이미지 중복 방지)
+  function _smSaveCardToAlbum(card){
+    try{
+      if(!(window.CodiBank && CodiBank.addAiAlbumEntry)) return;
+      if(!user || !user.email || !card || !card.imageUrl) return;
+      const built = _codifitAlbumEntryFromCard(card);
+      if(!built.ref) return;
+      if(!flow._smAlbumSaved) flow._smAlbumSaved = {};
+      if(flow._smAlbumSaved[built.ref]) return;
+      const _norm = (u) => String(u || '').replace(/^https?:\/\/[^/]+/, '');
+      let existNorm = [];
+      try{ existNorm = (CodiBank.getAiAlbumEntries(user.email) || []).map(x => _norm(x && x.imageRef)); }catch(_){}
+      flow._smAlbumSaved[built.ref] = true;
+      if(existNorm.includes(_norm(built.ref))) return;
+      built.entry.source = 'codifit_twocard';
+      CodiBank.addAiAlbumEntry(user.email, built.entry);
+      console.log('[코디핏] 2장 탭 카드 → 코디앨범 자동 저장');
+    }catch(e){ console.warn('[코디핏] 탭 카드 앨범 저장 실패', e); }
+  }
+  // 카드 1장 완료: 첫 성공이면 로딩 오버레이를 걷고 그 탭을 보여줌 (나머지 1장은 탭 안에서 계속 생성)
+  function _smOnCardReady(idx){
+    if(!_smTwo()) return;
+    if(!flow._smCardState) flow._smCardState = {};
+    flow._smCardState[idx] = 'done';
+    if(!flow._smFirstReady){
+      flow._smFirstReady = true;
+      if(!flow._smUserTabbed) flow._smActiveTab = idx;
+      try{ finishStepAProgress(); }catch(_){}
+      const ov = $('stepAOverlay');
+      if(ov) setTimeout(() => { ov.classList.add('hidden-overlay'); }, 400);
+    }
+    _smActivateTab(flow._smActiveTab | 0);
+  }
+  function _smBindPoseToggle(){
+    const tg = $('smPoseToggle'); if(!tg || tg._smBound) return;
+    tg._smBound = true;
+    const en = !!(window._cbFor && window._cbFor());
+    tg.querySelectorAll('.sm-pose-btn').forEach(b => {
+      if(en) b.textContent = (b.dataset.pose === 'back') ? 'Back' : 'Front';
+      b.addEventListener('click', (e) => { e.stopPropagation(); _smSetPose(b.dataset.pose); });
+    });
+  }
 
   // ════════════════════════════════════════════════════════════════════
   // ─── 2026-05-21 KST · TJ 지시 ─── AI 옷장 자동 저장 브릿지 (v68 신규)
@@ -10949,11 +11211,27 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
         _stepACardsEl.classList.remove('hidden');
         _stepACardsEl.innerHTML = '';  // 이전 잔여물 정리 (renderStepACard 가 append)
       }
-      for(let i=0;i<4;i++){
+      for(let i=0;i<cities.length;i++){   // 2026-11-28: 4 고정 → 도시 수(2장 모드 = 2)
         const card = flow.stepACards[i];
         if(card && card.imageUrl){
           renderStepACard(i, cities[i], 'done', card);
         }
+      }
+      // ─── 2026-11-28 KST · TJ 지시 ─── 2장 모드 복원: 오버레이 걷고 탭·토글 다시 연결
+      if(_smTwo()){
+        try{
+          flow._smCardState = {}; flow._smFirstReady = true;
+          // 이미지가 없는 칸: 생성 중이면 로딩, 아니면 실패(재시도 버튼) 카드로 다시 그림 → 빈 탭 방지
+          cities.forEach((c, i) => {
+            const _has = !!(flow.stepACards[i] && flow.stepACards[i].imageUrl);
+            flow._smCardState[i] = _has ? 'done' : (flow.busy ? 'loading' : 'error');
+            if(!_has) renderStepACard(i, c, flow.busy ? 'loading' : 'error', null);
+          });
+          const _ov = document.getElementById('stepAOverlay'); if(_ov) _ov.classList.add('hidden-overlay');
+          _smBindPoseToggle();
+          let _first = (flow.stepACards||[]).findIndex(c => c && c.imageUrl); if(_first < 0) _first = 0;
+          _smActivateTab(_first);
+        }catch(_){}
       }
       if(flow.stepASelected!=null){
         const sel = document.querySelector(`#stepACards [data-idx="${flow.stepASelected}"]`);
@@ -11033,6 +11311,9 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
 
   // 페이지 로드 시 호출 — 저장된 진행상태를 복원
   async function _codifitRestoreState(){
+    // 2026-11-28 KST · TJ 지시 (2차) — 생성 중에는 복원하지 않음: 앱 전환 후 돌아올 때 이전 도시 상태가
+    //   진행 중인 새 요청을 덮어써 도시 표기·카드가 뒤바뀌는 것 방지 (도시 선택 모드에만 적용)
+    try{ if(_smTwo() && flow.busy) return false; }catch(_){}
     let raw = null;
     try{ raw = _cbKeep.getItem(_CODIFIT_STATE_KEY); }catch(_){ return false; }
     if(!raw) return false;
@@ -11070,6 +11351,11 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
         flow.stepBSelected = (data.flow.stepBSelected==null) ? null : data.flow.stepBSelected;
         flow.stepCResult   = data.flow.stepCResult || null;
         flow.gridCities    = data.flow.gridCities || null;
+        // ─── 2026-11-28 KST · TJ 지시 ─── 2장 모드: 2nd/3rd 는 쓰지 않음. 옛 4장 흐름으로 저장된 상태는 버림
+        if(_smTwo()){
+          if(!Array.isArray(flow.gridCities) || flow.gridCities.length !== 1){ flow.stepACards = [null]; flow.gridCities = null; }   // (2차) 도시 1개
+          flow.stepBCards = [null, null]; flow.stepBSelected = null; flow.stepCResult = null; flow.stepASelected = null;
+        }
       }
       if(data.report){
         const R = data.report;
@@ -11473,7 +11759,8 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
         // R2 다운로드 완료 → 카드에 추가 + 스피너 제거
         try{ ld.remove(); }catch(_){}
         card.appendChild(img);
-        card.onclick = () => openModalForCard(idx);
+        // 2026-11-28 KST · TJ 지시 — 2장 모드: 확대 팝업(프리뷰) 단계 제거. 카드 자체가 큰 이미지.
+        card.onclick = _smTwo() ? null : (() => openModalForCard(idx));
       };
       img.onerror = () => {
         ld.innerHTML = '<span style="font-size:10px;color:rgba(248,113,113,0.9);">이미지 로드 실패</span>';
@@ -11488,6 +11775,17 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
         retryStepACard(idx);
       };
       card.appendChild(er);
+    }
+    // ─── 2026-11-28 KST · TJ 지시 ─── 2장 모드: 활성 탭의 카드만 보이게 + 정/후면 상태 유지
+    if(_smTwo()){
+      if(!flow._smCardState) flow._smCardState = {};
+      if(state === 'loading' || state === 'error') flow._smCardState[idx] = state;
+      card.classList.toggle('sm-active', idx === (flow._smActiveTab | 0));
+      card.classList.toggle('sm-pose-back', flow._smPose === 'back' && idx === (flow._smActiveTab | 0));
+      if(state !== 'done'){
+        _smRenderTabs();
+        if(idx === (flow._smActiveTab | 0)){ const _tg = $('smPoseToggle'); if(_tg) _tg.classList.add('hidden'); }
+      }
     }
   }
 
@@ -11530,6 +11828,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
         flow._stepAUsageCharged[idx] = true;
         try{ _recordClosetUsageOne(); }catch(_){}
       }
+      try{ _smOnCardReady(idx); }catch(_){}
       // ─── 2026-05-25 KST · TJ 보고 (1st 사라짐 fix) ─────────────
       //   카드 1장 완료 시 즉시 저장. pagehide / visibilitychange 가
       //   놓치는 케이스(모바일 백그라운드 처리, 빠른 화면 전환) 대비.
@@ -11537,6 +11836,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     }catch(err){
       console.error('[v68 STEP A]', idx, err);
       renderStepACard(idx, cityInfo, 'error', null);
+      try{ if(_smTwo()){ flow.stepACards[idx] = null; _smRenderTabs(); } }catch(_){}
     }
   }
   function retryStepACard(idx){
@@ -11564,16 +11864,11 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     //   원칙: generateStyling(line ~7024)와 동일하게 '최고온도 − 2°C' 단일 정책으로 통일.
     //         (한낮 활동 기준 — 최저도, 평균도 아님. 무조건 최고 − 2.)
     //   화면(weather UI)은 최저/최고 그대로 노출 — 별건.
+    // ─── 2026-11-28 KST · TJ 지시 ─── 계절별 기준 온도로 교체 ───
+    //   5~8월: 최고기온 / 11~2월: 최저기온 + 2°C / 3~4월·9~10월: (최고+최저)/2  (코디 날짜의 월 기준)
+    //   (이전 2026-06-23 정책 '최고 − 2°C' 는 폐기)
     let _baseTemp = wx.temp;
-    try{
-      const _tMax = Number.isFinite(Number(wx.tempMax)) ? Number(wx.tempMax) : null;
-      if(_tMax !== null){
-        _baseTemp = Math.round((_tMax - 2) * 10) / 10;     // ★ 최고 − 2°C
-      }else{
-        const _tCur = Number.isFinite(Number(wx.temp)) ? Number(wx.temp) : null;
-        if(_tCur !== null) _baseTemp = Math.round((_tCur - 2) * 10) / 10;  // 폴백: 현재값 − 2
-      }
-    }catch(_){}
+    try{ _baseTemp = _smCodiBaseTemp(wx); }catch(_){}
     // 직접입력 처리
     const _isCustom = (S.pk === 'custom' || S.purposeKey === 'custom');
     const _customText = _isCustom ? String(S.customText || S.customPurpose || '').trim() : '';
@@ -11608,8 +11903,8 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
       lang: ((window.CodiBankI18n && CodiBankI18n.getLang) ? CodiBankI18n.getLang() : 'ko'),  // 2026-07-03 KST · TJ 지시 — 영어모드: 스토리/키워드 영어 생성
       // ★ v68 신규 hook
       _force_city: forceCity,
-      _force_quality: 'low',
-      _grid_variant: (gridVariant | 0),   // 2026-06-27 KST · TJ 지시 — 같은 도시 2장(A/B) seed 분리용
+      _force_quality: _smQuality(),        // 2026-11-28 KST · TJ 지시 — 2장 모드 기본 medium (config.js codifitQuality)
+      _grid_variant: _smTwo() ? 0 : (gridVariant | 0),   // 2026-06-27 KST · TJ 지시 — 같은 도시 2장(A/B) seed 분리용
     };
   }
 
@@ -11624,6 +11919,9 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     flow.stepACards = [null, null, null, null];
     flow.stepASelected = null;
     flow._stepAUsageCharged = {};   // 2026-06-19 TJ: 새 1st 시작 → 카드별 차감 플래그 리셋
+    // 2026-11-28 KST · TJ 지시 — 2장 모드 상태 리셋
+    flow._smFirstReady = false; flow._smUserTabbed = false;
+    flow._smActiveTab = 0; flow._smPose = 'front'; flow._smCardState = {};
     // ─── 2026-05-21 KST · TJ 지시 (버그#1 1st 리셋 불완전 수정) ───
     //   배경: 기존엔 stepACards 만 초기화 → "다시 추천" 클릭 시 2nd/3rd 흐름
     //        데이터와 화면이 잔존. 사용자는 새 1st 4장이 생성되는 동안에도
@@ -11674,9 +11972,11 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     showSection('stepAGrid');
     const cities = getGridCities();
     $('stepACards').innerHTML = '';
+    if(_smTwo()){ flow.stepACards = cities.map(() => null); _smBindPoseToggle(); _smRenderCityChips(); _smLockCityChips(true); }   // 2026-11-28: 도시 선택 모드
     cities.forEach((c, i) => renderStepACard(i, c, 'loading', null));
+    _smRenderTabs();
     const statusEl = $('stepAStatus');
-    if(statusEl) statusEl.textContent = '(4명 병렬 생성 중...)';
+    if(statusEl) statusEl.textContent = _smTwo() ? '' : '(4명 병렬 생성 중...)';
     // ─── 2026-05-16 KST · TJ 지시 4번 ─── 통짜 오버레이 표시 + 진행률 카운터 시작 ───
     const overlay = $('stepAOverlay');
     if(overlay) overlay.classList.remove('hidden-overlay');
@@ -11706,7 +12006,19 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     if(overlay){
       setTimeout(() => { overlay.classList.add('hidden-overlay'); }, 500);
     }
-    if(statusEl) statusEl.textContent = '(1개 탭하여 선택)';
+    if(statusEl) statusEl.textContent = _smTwo() ? '' : '(1개 탭하여 선택)';
+    // 2026-11-28 KST · TJ 지시 — 2장 모드: 보고 있는 탭이 실패했고 다른 장이 성공했으면 성공한 탭으로
+    if(_smTwo()){
+      try{
+        const _cur = (flow.stepACards||[])[flow._smActiveTab|0];
+        if(!(_cur && _cur.imageUrl)){
+          const _okIdx = (flow.stepACards||[]).findIndex(c => c && c.imageUrl);
+          if(_okIdx >= 0 && !flow._smUserTabbed) _smActivateTab(_okIdx);
+        }
+        _smRenderTabs();
+      }catch(_){}
+      _smLockCityChips(false);
+    }
     flow.busy = false;
   }
 
@@ -13221,6 +13533,12 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
   // ─── 외부 노출 ───
   // 기존 "추천 받기" 트리거에서 startStepA()를 호출하도록 연결
   window.runCodifitGridFlow = startStepA;
+  // 2026-11-28 KST · TJ 지시 (2차) — 도시 선택 버튼 초기 렌더 (지역 판별이 늦게 끝나는 경우 대비 재반영)
+  try{
+    const _smChipInit = () => { try{ _smRenderCityChips(); }catch(_){} };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _smChipInit); else _smChipInit();
+    setTimeout(_smChipInit, 1500); setTimeout(_smChipInit, 5000);
+  }catch(_){}
 
   // ─── 2026-06-22 KST · TJ 지시 ─── 보고서 스코프 연결 (핵심 수정) ───
   //   원인: '보고서 생성'(saveBtn) 핸들러는 이 v68 IIFE '밖'(전역)에 있고,
