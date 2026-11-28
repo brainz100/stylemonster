@@ -5,6 +5,18 @@
 # 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 # 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 #
+# ─── 2026-11-28 KST · TJ 지시 (통합 이용횟수 · 이용권 결제 검증) ───
+#  [신규] SM_CREDITS 블록(_smc_*) — 구독(월 한도) → 이용 횟수 구매 방식
+#     GET  /api/credits/status/<email>[?touch=1]  잔여 횟수·무료 조건·아이템 한도 (touch=주간 로그인 보너스·최종 접속 기록)
+#     POST /api/credits/claim {email,key}         무료 조건 달성 지급 (photo +2 / items +3, 각 1번만)
+#     POST /api/credits/purchase/verify           포트원 결제 조회·검증 후 이용권 지급 (12회 4,100원 / 33회 9,900원, 1년)
+#     POST /api/credits/autopay {email,on:false}  자동충전 해제
+#     POST /admin/credits/grant {email,amount}    관리자 수동 지급 (MASTER)
+#  [수정] /api/usage/record — closet·tryon·aicloset 기록 시 전체 횟수에서 1회 차감, 응답에 credits 추가
+#         _smw_purge — 탈퇴 시 sm_credit_lots / sm_credit_meta 삭제
+#  [DB] sm_credits_setup.sql 실행 필요 (없으면 enabled=false → 이전 방식 유지)
+#  [환경변수] PORTONE_IMP_KEY · PORTONE_IMP_SECRET · SM_CREDIT_CUTOVER · SM_CREDIT_UNLIMITED_EMAILS · SM_AUTOPAY_ENABLED
+#
 # ─── 2026-11-28 KST · TJ 지시 (트라이온 500 · 아이템 분석 400 복구 + 가입 사전 확인) ───
 #  [원인] google-genai SDK 3.x 부터 Gemini API 기본 버전이 v1beta → v1 로 바뀜(requirements 버전 미고정으로 재빌드 때 올라감).
 #         v1 에는 preview 모델(gemini-3-pro-image-preview · gemini-3.1-pro-preview)과 JSON 모드가 없어
@@ -11989,15 +12001,19 @@ def api_usage_record():
             app._usage_cache = {}
         app._usage_cache[email] = body
 
+        # ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수: 이미지 1장 = 전체 횟수 1회 차감 (코디핏·트라이온·옷장코디 동일)
+        #   실패해도 생성·기록에는 영향 없음. 응답의 credits 로 프론트가 잔여 횟수를 갱신한다.
+        _smc_res = _smc_on_use(email, feature) if feature in ("closet", "tryon", "aicloset") else None
+
         if resp.status_code in (200, 201):
-            return jsonify({"ok": True, **body})
+            return jsonify({"ok": True, **body, "credits": _smc_res})
         # [2026-06-30 KST · TJ 지시] 저장 실패 원인 노출 (컬럼 부재 등) — memory_fallback 은 유지.
         #   user_usage 에 tryon_count/day_tryon_count 컬럼이 없으면 여기서 400 이 나고 집계에 안 잡힘.
         _err_txt = (resp.text or "")[:300]
         print(f"[usage/record] ⚠ Supabase 저장 실패 status={resp.status_code} feature={feature} email={email} → {_err_txt}", flush=True)
         if resp.status_code == 400 and ("tryon_count" in _err_txt or "column" in _err_txt.lower()):
             print("[usage/record] ⚠⚠ user_usage 테이블에 tryon_count/day_tryon_count 컬럼이 없는 것으로 보입니다. Supabase SQL 실행 필요.", flush=True)
-        return jsonify({"ok": True, **body, "note": "memory_fallback", "db_status": resp.status_code, "db_error": _err_txt})
+        return jsonify({"ok": True, **body, "credits": _smc_res, "note": "memory_fallback", "db_status": resp.status_code, "db_error": _err_txt})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -17652,7 +17668,7 @@ def _smw_purge(user, reasons=None, by="user"):
     except Exception as e:
         print(f"[withdraw] 예약 스냅샷 정리 실패(계속): {e}", flush=True)
     steps["alarm_snapshots"] = n_snap
-    for table in ("user_usage", "user_usage_bonus", "user_item_bonus", "sm_alarms"):
+    for table in ("user_usage", "user_usage_bonus", "user_item_bonus", "sm_alarms", "sm_credit_lots", "sm_credit_meta"):   # 2026-11-28: 통합 이용횟수 기록 포함
         try:
             r = sb_query("DELETE", table, params={"email": f"eq.{_smw_q(email)}"})
             steps[table] = getattr(r, "status_code", None)
@@ -17720,6 +17736,524 @@ def _smw_purge(user, reasons=None, by="user"):
 #   withdrawn  : 탈퇴 이력(sm_withdrawn, 1년 분리보관) 있음 → 프론트가 가입을 멈추고 '이메일로 문의하기' 안내
 #   registered : 이메일 인증까지 끝난 계정이 이미 있음 → 프론트가 '이미 가입된 이메일' 안내 (인증 메일 미발송)
 #   이메일 존재 여부를 알려주는 응답이므로 IP당 분당 10회로 제한. 조회 실패 시 false 로 응답(가입을 막지 않음).
+# ═══════════════════════════════════════════════════════════════════════════════
+# ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(이용권) — SM_CREDITS
+#   · 구독(월 한도) → 이용 횟수 구매 방식. 코디핏·트라이온·AI옷장 모두 전체 횟수에서 1회씩 차감.
+#   · 무료: 가입 5회 + 프로필 사진 저장 2회 + 아이템 3개 이상 등록 3회 = 10회 (각 1번만 — 삭제 후 재등록해도 재지급 없음)
+#           매주 1회 로그인 시 +1회 (가입한 주 제외, 무기한 누적)
+#   · 구매: 12회 이용권 4,100원 / 33회 이용권 9,900원 — 구매일로부터 1년, 포트원 서버 검증 후 지급
+#   · 기존 가입자(SM_CREDIT_CUTOVER 이전 가입): 10회에서 이번 달 사용분을 뺀 잔여를 그대로 지급
+#   · 저장: Supabase sm_credit_lots(지급 단위, (email, grant_key) 유일) + sm_credit_meta(회원별 상태)
+#           테이블이 없으면 enabled=false 로 응답 → 프론트는 이전 방식 그대로 동작(서비스 중단 없음)
+#   · 환경변수: PORTONE_IMP_KEY / PORTONE_IMP_SECRET (결제 검증 · 없으면 구매 지급 거부)
+#               SM_CREDIT_CUTOVER (기본 2026-11-29T00:00:00+09:00) · SM_CREDIT_UNLIMITED_EMAILS (쉼표 구분)
+#               SM_AUTOPAY_ENABLED=1 (자동충전 — PG 정기결제 승인 후에만 켤 것)
+# ═══════════════════════════════════════════════════════════════════════════════
+import datetime as _smc_dt
+import threading as _smc_threading
+import secrets as _smc_secrets
+
+_SMC_KST = _smc_dt.timezone(_smc_dt.timedelta(hours=9))
+_SMC_PRODUCTS = {
+    "pack12": {"id": "pack12", "count": 12, "price": 4100, "name": "스타일몬스터 12회 이용권", "item_tier": "pack12"},
+    "pack33": {"id": "pack33", "count": 33, "price": 9900, "name": "스타일몬스터 33회 이용권", "item_tier": "pack33"},
+}
+_SMC_ITEM_LIMITS = {
+    "free":   {"limit": 100,  "daily": None},
+    "pack12": {"limit": 500,  "daily": None},
+    "pack33": {"limit": None, "daily": 100},     # 무제한 · 하루 100개
+}
+_SMC_TIER_RANK = {"free": 0, "pack12": 1, "pack33": 2}
+_SMC_FREE = {"signup": 5, "photo": 2, "items": 3}
+_SMC_ITEMS_NEED = 3
+_SMC_WEEKLY = 1
+_SMC_LEGACY_TOTAL = 10
+_SMC_PAID_DAYS = 365
+_SMC_READY = {"ok": None, "at": 0.0}
+
+
+def _smc_now():
+    return _smc_dt.datetime.now(_SMC_KST)
+
+
+def _smc_parse_ts(v):
+    try:
+        s = str(v or "").strip()
+        if not s:
+            return None
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        d = _smc_dt.datetime.fromisoformat(s)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=_smc_dt.timezone.utc)
+        return d
+    except Exception:
+        return None
+
+
+def _smc_cutover():
+    return _smc_parse_ts(os.environ.get("SM_CREDIT_CUTOVER", "").strip() or "2026-11-29T00:00:00+09:00") \
+        or _smc_dt.datetime(2026, 11, 29, tzinfo=_SMC_KST)
+
+
+def _smc_week_key(d=None):
+    d = (d or _smc_now()).astimezone(_SMC_KST)
+    y, w, _ = d.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _smc_unlimited(email):
+    try:
+        extra = [x.strip().lower() for x in os.environ.get("SM_CREDIT_UNLIMITED_EMAILS", "").split(",") if x.strip()]
+        return email in ([_MASTER_EMAIL, _LEGACY_MASTER_EMAIL] + extra)
+    except Exception:
+        return False
+
+
+def _smc_ready():
+    """sm_credit_lots / sm_credit_meta 테이블 존재 여부 (있으면 계속 True, 없으면 60초마다 재확인)"""
+    import time as _t
+    if _SMC_READY["ok"] is True:
+        return True
+    if _SMC_READY["ok"] is False and (_t.time() - _SMC_READY["at"]) < 60:
+        return False
+    ok = False
+    try:
+        r1 = sb_query("GET", "sm_credit_lots", params={"select": "id", "limit": "1"})
+        r2 = sb_query("GET", "sm_credit_meta", params={"select": "email", "limit": "1"})
+        ok = (r1.status_code == 200 and r2.status_code == 200)
+    except Exception:
+        ok = False
+    _SMC_READY["ok"] = ok
+    _SMC_READY["at"] = _t.time()
+    if not ok:
+        print("[credits] ⚠ sm_credit_lots / sm_credit_meta 테이블 없음 → 통합 이용횟수 비활성(이전 방식 유지). sm_credits_setup.sql 실행 필요.", flush=True)
+    return ok
+
+
+def _smc_lots(email):
+    r = sb_query("GET", "sm_credit_lots", params={"email": f"eq.{_smw_q(email)}", "select": "*", "order": "id.asc"})
+    if r.status_code != 200:
+        raise RuntimeError(f"lots {r.status_code}")
+    return r.json() or []
+
+
+def _smc_lot_alive(lot, now=None):
+    exp = _smc_parse_ts(lot.get("expires_at"))
+    return (exp is None) or (exp > (now or _smc_now()))
+
+
+def _smc_grant(email, key, kind, amount, expires_at=None, meta=None):
+    """지급 1건 추가. (email, grant_key) 가 이미 있으면 아무것도 하지 않고 False — 재지급 방지의 핵심."""
+    body = {"email": email, "grant_key": key, "kind": kind, "amount": int(amount), "remaining": int(amount),
+            "expires_at": expires_at.isoformat() if expires_at else None, "meta": meta or {}}
+    headers = supabase_admin_headers()
+    headers["Prefer"] = "resolution=ignore-duplicates,return=representation"
+    r = http_requests.post(f"{supabase_url()}/rest/v1/sm_credit_lots?on_conflict=email,grant_key",
+                           headers=headers, json=body, timeout=10)
+    if r.status_code not in (200, 201):
+        raise RuntimeError(f"grant {r.status_code} {(r.text or '')[:160]}")
+    try:
+        return bool(r.json())
+    except Exception:
+        return False
+
+
+def _smc_meta_get(email):
+    try:
+        r = sb_query("GET", "sm_credit_meta", params={"email": f"eq.{_smw_q(email)}", "select": "*", "limit": "1"})
+        if r.status_code == 200:
+            rows = r.json() or []
+            return rows[0] if rows else {}
+    except Exception:
+        pass
+    return {}
+
+
+def _smc_meta_set(email, patch):
+    try:
+        body = dict(patch or {})
+        body["email"] = email
+        body["updated_at"] = _smc_dt.datetime.utcnow().isoformat() + "Z"
+        headers = supabase_admin_headers()
+        headers["Prefer"] = "resolution=merge-duplicates,return=minimal"
+        http_requests.post(f"{supabase_url()}/rest/v1/sm_credit_meta?on_conflict=email", headers=headers, json=body, timeout=10)
+    except Exception as e:
+        print(f"[credits] meta 저장 실패(무시): {str(e)[:100]}", flush=True)
+
+
+def _smc_month_used(email):
+    """기존 가입자 전환용 — 이번 달 사용 횟수(코디핏 + 트라이온·옷장코디)"""
+    try:
+        now = _smc_dt.datetime.now()
+        r = sb_query("GET", "user_usage", params={"email": f"eq.{_smw_q(email)}", "select": "*", "limit": "1"})
+        if r.status_code == 200:
+            rows = r.json() or []
+            if rows and rows[0].get("month") == f"{now.year}-{now.month}":
+                return int(rows[0].get("closet_count") or 0) + int(rows[0].get("tryon_count") or 0)
+    except Exception:
+        pass
+    return 0
+
+
+def _smc_ensure_init(email, lots):
+    """첫 진입 시 1번: 기존 가입자 = legacy(10 − 이번 달 사용분) / 신규 가입자 = signup 5회.
+    반환: 갱신된 lots (가입 계정을 찾지 못하면 None → enabled=false 로 응답)"""
+    keys = {str(l.get("grant_key")) for l in lots}
+    if "signup" in keys or "legacy" in keys:
+        return lots
+    user = _smw_find_user_by_email(email)
+    if not user:
+        return None
+    created = _smc_parse_ts(user.get("created_at"))
+    if created is not None and created < _smc_cutover():
+        left = max(0, _SMC_LEGACY_TOTAL - _smc_month_used(email))
+        _smc_grant(email, "legacy", "free", left, meta={"note": "기존 가입자 전환", "total": _SMC_LEGACY_TOTAL})
+        print(f"[credits] 기존 가입자 전환 {email[:3]}*** 잔여 {left}회", flush=True)
+    else:
+        _smc_grant(email, "signup", "free", _SMC_FREE["signup"], meta={"note": "가입 기본"})
+    return _smc_lots(email)
+
+
+def _smc_weekly(email, lots):
+    """매주 1회 로그인 보너스 — 가입(전환)한 주는 제외. 지급했으면 True"""
+    wk = _smc_week_key()
+    keys = {str(l.get("grant_key")) for l in lots}
+    if f"weekly:{wk}" in keys:
+        return False
+    base = next((l for l in lots if l.get("grant_key") in ("signup", "legacy")), None)
+    if base is not None:
+        bc = _smc_parse_ts(base.get("created_at"))
+        if bc is not None and _smc_week_key(bc) == wk:
+            return False
+    return _smc_grant(email, f"weekly:{wk}", "free", _SMC_WEEKLY, meta={"note": "주간 로그인"})
+
+
+def _smc_status(email, touch=False):
+    """잔여 횟수·무료 조건 달성 여부·아이템 한도 등 프론트 표시에 필요한 전체 상태"""
+    if not email or not _smc_ready():
+        return {"ok": True, "enabled": False}
+    products = [dict(p, item=_SMC_ITEM_LIMITS[p["item_tier"]]) for p in _SMC_PRODUCTS.values()]
+    if _smc_unlimited(email):
+        return {"ok": True, "enabled": True, "unlimited": True, "balance": 9999, "free": 9999, "paid": 0,
+                "legacy": True, "purchased": True, "missions": {}, "missionsLeft": 0, "usedTotal": 0,
+                "weekly": {"grantedNow": False, "amount": _SMC_WEEKLY}, "itemTier": "pack33",
+                "itemLimit": None, "itemDaily": 100, "products": products, "autopay": {"on": False, "available": False}}
+    try:
+        lots = _smc_ensure_init(email, _smc_lots(email))
+    except Exception as e:
+        print(f"[credits] status 실패 → 비활성 응답: {str(e)[:120]}", flush=True)
+        return {"ok": True, "enabled": False}
+    if lots is None:
+        return {"ok": True, "enabled": False, "reason": "no_account"}
+    weekly_now = False
+    if touch:
+        try:
+            weekly_now = _smc_weekly(email, lots)
+            if weekly_now:
+                lots = _smc_lots(email)
+        except Exception as e:
+            print(f"[credits] 주간 보너스 실패(무시): {str(e)[:100]}", flush=True)
+    now = _smc_now()
+    alive = [l for l in lots if _smc_lot_alive(l, now) and int(l.get("remaining") or 0) > 0]
+    free = sum(int(l.get("remaining") or 0) for l in alive if l.get("kind") != "paid")
+    paid = sum(int(l.get("remaining") or 0) for l in alive if l.get("kind") == "paid")
+    paid_exp = sorted([str(l.get("expires_at")) for l in alive if l.get("kind") == "paid" and l.get("expires_at")])
+    keys = {str(l.get("grant_key")) for l in lots}
+    legacy = "legacy" in keys
+    purchased = any(l.get("kind") == "paid" for l in lots)
+    missions = {} if legacy else {
+        "signup": {"done": "signup" in keys, "amount": _SMC_FREE["signup"]},
+        "photo":  {"done": "photo" in keys,  "amount": _SMC_FREE["photo"]},
+        "items":  {"done": "items" in keys,  "amount": _SMC_FREE["items"], "need": _SMC_ITEMS_NEED},
+    }
+    meta = _smc_meta_get(email)
+    tier = str(meta.get("item_tier") or "free")
+    if tier not in _SMC_ITEM_LIMITS:
+        tier = "free"
+    ap = meta.get("autopay") if isinstance(meta.get("autopay"), dict) else {}
+    if touch:
+        _smc_meta_set(email, {"last_seen_at": _smc_dt.datetime.utcnow().isoformat() + "Z"})
+    return {
+        "ok": True, "enabled": True, "balance": free + paid, "free": free, "paid": paid,
+        "paidExpiresAt": paid_exp[0] if paid_exp else None,
+        "usedTotal": int(meta.get("used_total") or 0),
+        "legacy": legacy, "purchased": purchased,
+        "missions": missions,
+        "missionsLeft": sum(m["amount"] for m in missions.values() if not m["done"]),
+        "weekly": {"grantedNow": bool(weekly_now), "amount": _SMC_WEEKLY, "week": _smc_week_key()},
+        "itemTier": tier, "itemLimit": _SMC_ITEM_LIMITS[tier]["limit"], "itemDaily": _SMC_ITEM_LIMITS[tier]["daily"],
+        "products": products,
+        "autopay": {"on": bool(ap.get("on")), "product": ap.get("product"),
+                    "available": os.environ.get("SM_AUTOPAY_ENABLED", "").strip() == "1"},
+    }
+
+
+def _smc_deduct_one(email):
+    """잔여 1회 차감 — 유효기간이 가까운 지급분부터. 성공 True / 잔여 없음 False"""
+    for _ in range(4):
+        now = _smc_now()
+        lots = [l for l in _smc_lots(email) if _smc_lot_alive(l, now) and int(l.get("remaining") or 0) > 0]
+        if not lots:
+            return False
+        lots.sort(key=lambda l: (l.get("expires_at") is None, str(l.get("expires_at") or ""), int(l.get("id") or 0)))
+        lot = lots[0]
+        old = int(lot.get("remaining") or 0)
+        headers = supabase_admin_headers()
+        headers["Prefer"] = "return=representation"
+        r = http_requests.patch(f"{supabase_url()}/rest/v1/sm_credit_lots",
+                                params={"id": f"eq.{lot.get('id')}", "remaining": f"eq.{old}"},
+                                headers=headers, json={"remaining": old - 1}, timeout=10)
+        if r.status_code in (200, 204):
+            try:
+                if r.status_code == 204 or r.json():
+                    return True
+            except Exception:
+                return True
+        # 동시에 다른 요청이 같은 지급분을 차감함 → 다시 읽고 재시도
+    return False
+
+
+def _smc_on_use(email, feature):
+    """/api/usage/record 에서 호출 — 이미지 1장 생성 = 전체 횟수 1회 차감"""
+    try:
+        if not email or not _smc_ready() or _smc_unlimited(email):
+            return None
+        lots = _smc_ensure_init(email, _smc_lots(email))
+        if lots is None:
+            return None
+        ok = _smc_deduct_one(email)
+        meta = _smc_meta_get(email)
+        _smc_meta_set(email, {"used_total": int(meta.get("used_total") or 0) + 1})
+        st = _smc_status(email)
+        bal = int(st.get("balance") or 0)
+        if bal <= 0:
+            ap = meta.get("autopay") if isinstance(meta.get("autopay"), dict) else {}
+            if ap.get("on") and os.environ.get("SM_AUTOPAY_ENABLED", "").strip() == "1":
+                _smc_threading.Thread(target=_smc_autopay_charge, args=(email,), daemon=True).start()
+        return {"enabled": True, "deducted": bool(ok), "balance": bal, "free": st.get("free"), "paid": st.get("paid"),
+                "purchased": st.get("purchased"), "feature": feature}
+    except Exception as e:
+        print(f"[credits] 차감 실패(생성 결과에는 영향 없음): {str(e)[:140]}", flush=True)
+        return None
+
+
+# ── 포트원(아임포트 V1 REST) ──
+def _smc_portone_token():
+    k = (os.environ.get("PORTONE_IMP_KEY") or os.environ.get("IAMPORT_API_KEY") or "").strip()
+    s = (os.environ.get("PORTONE_IMP_SECRET") or os.environ.get("IAMPORT_API_SECRET") or "").strip()
+    if not k or not s:
+        return None
+    r = http_requests.post("https://api.iamport.kr/users/getToken", json={"imp_key": k, "imp_secret": s}, timeout=10)
+    j = r.json() if r.status_code == 200 else {}
+    return ((j or {}).get("response") or {}).get("access_token")
+
+
+def _smc_apply_purchase(email, product_id, pay, autopay=False):
+    """검증된 결제 1건을 이용권으로 지급. 반환: (지급 여부, 이미 처리된 결제 여부)"""
+    prod = _SMC_PRODUCTS[product_id]
+    imp_uid = str(pay.get("imp_uid") or "")
+    lots = _smc_ensure_init(email, _smc_lots(email))
+    exp = _smc_now() + _smc_dt.timedelta(days=_SMC_PAID_DAYS)
+    created = _smc_grant(email, f"pay:{imp_uid}", "paid", prod["count"], expires_at=exp,
+                         meta={"product": product_id, "price": prod["price"], "merchant_uid": pay.get("merchant_uid")})
+    if not created:
+        return False, True
+    meta = _smc_meta_get(email)
+    patch = {}
+    if _SMC_TIER_RANK.get(prod["item_tier"], 0) > _SMC_TIER_RANK.get(str(meta.get("item_tier") or "free"), 0):
+        patch["item_tier"] = prod["item_tier"]
+    cu = str(pay.get("customer_uid") or "")
+    if autopay and cu:
+        patch["autopay"] = {"on": True, "product": product_id, "customer_uid": cu,
+                            "since": _smc_dt.datetime.utcnow().isoformat() + "Z", "fail": 0}
+    if patch:
+        _smc_meta_set(email, patch)
+    try:
+        sb_query("POST", "payments", body={"email": email, "plan_id": product_id, "plan_name": prod["name"],
+                                            "amount": prod["price"], "currency": "KRW", "points_granted": prod["count"],
+                                            "imp_uid": imp_uid, "merchant_uid": str(pay.get("merchant_uid") or ""),
+                                            "status": "completed"})
+    except Exception:
+        pass
+    print(f"[credits] 이용권 지급 {email[:3]}*** {product_id} +{prod['count']}회 imp_uid={imp_uid}", flush=True)
+    return True, False
+
+
+def _smc_check_payment(pay, email, product_id, merchant_uid=None):
+    """포트원 결제 조회 결과가 이 상품·금액·회원의 결제가 맞는지 확인. 문제 있으면 사유 문자열"""
+    prod = _SMC_PRODUCTS[product_id]
+    if str(pay.get("status")) != "paid":
+        return "결제가 완료되지 않았습니다."
+    try:
+        if int(float(pay.get("amount") or 0)) != int(prod["price"]):
+            return "결제 금액이 상품 가격과 다릅니다."
+    except Exception:
+        return "결제 금액을 확인할 수 없습니다."
+    if str(pay.get("currency") or "KRW").upper() != "KRW":
+        return "결제 통화가 다릅니다."
+    muid = str(pay.get("merchant_uid") or "")
+    if not muid.startswith(f"sm_{product_id}_"):
+        return "주문 번호가 상품과 맞지 않습니다."
+    if merchant_uid and muid != str(merchant_uid):
+        return "주문 번호가 일치하지 않습니다."
+    be = str(pay.get("buyer_email") or "").strip().lower()
+    if be and be != email:
+        return "결제한 계정이 일치하지 않습니다."
+    return None
+
+
+def _smc_autopay_charge(email):
+    """잔여 0회가 됐을 때 저장된 결제수단으로 같은 이용권을 다시 결제 (SM_AUTOPAY_ENABLED=1 일 때만 호출됨)"""
+    try:
+        meta = _smc_meta_get(email)
+        ap = dict(meta.get("autopay") or {})
+        if not ap.get("on") or ap.get("product") not in _SMC_PRODUCTS or not ap.get("customer_uid"):
+            return
+        last = _smc_parse_ts(ap.get("last_try"))
+        nowu = _smc_dt.datetime.now(_smc_dt.timezone.utc)
+        if last is not None and (nowu - last).total_seconds() < 600:
+            return                                             # 10분 안에 다시 시도하지 않음(중복 결제 방지)
+        ap["last_try"] = nowu.isoformat()
+        _smc_meta_set(email, {"autopay": ap})
+        prod = _SMC_PRODUCTS[ap["product"]]
+        tok = _smc_portone_token()
+        if not tok:
+            return
+        muid = f"sm_{prod['id']}_auto_{int(nowu.timestamp())}_{_smc_secrets.token_hex(3)}"
+        r = http_requests.post("https://api.iamport.kr/subscribe/payments/again",
+                               headers={"Authorization": tok},
+                               json={"customer_uid": ap["customer_uid"], "merchant_uid": muid, "amount": prod["price"],
+                                     "name": prod["name"], "buyer_email": email}, timeout=20)
+        pay = ((r.json() or {}).get("response") or {}) if r.status_code == 200 else {}
+        why = _smc_check_payment(pay, email, prod["id"], muid) if pay else "응답 없음"
+        if why:
+            ap["fail"] = int(ap.get("fail") or 0) + 1
+            if ap["fail"] >= 2:
+                ap["on"] = False                               # 2번 연속 실패 → 자동충전 해제
+            _smc_meta_set(email, {"autopay": ap})
+            print(f"[credits] 자동충전 실패 {email[:3]}*** {why}", flush=True)
+            return
+        _smc_apply_purchase(email, prod["id"], pay)
+        ap["fail"] = 0
+        _smc_meta_set(email, {"autopay": ap})
+    except Exception as e:
+        print(f"[credits] 자동충전 예외: {str(e)[:140]}", flush=True)
+
+
+@app.get("/api/credits/status/<email>")
+def api_credits_status(email):
+    """잔여 횟수 조회. ?touch=1 = 로그인 상태의 페이지 진입(주간 보너스 지급·최종 접속 기록)"""
+    try:
+        email = str(email or "").strip().lower()
+        return jsonify(_smc_status(email, touch=(request.args.get("touch") == "1")))
+    except Exception as e:
+        return jsonify({"ok": True, "enabled": False, "error": str(e)[:120]})
+
+
+@app.post("/api/credits/claim")
+def api_credits_claim():
+    """무료 조건 달성 지급 — key: photo(프로필 사진 저장 +2) / items(아이템 3개 이상 등록 +3). 각 1번만."""
+    try:
+        d = request.get_json(silent=True) or {}
+        email = str(d.get("email") or "").strip().lower()
+        key = str(d.get("key") or "").strip().lower()
+        if not email or key not in ("photo", "items"):
+            return jsonify({"ok": False, "error": "bad_request"}), 400
+        if not _smc_ready() or _smc_unlimited(email):
+            return jsonify(_smc_status(email))
+        lots = _smc_ensure_init(email, _smc_lots(email))
+        if lots is None:
+            return jsonify({"ok": True, "enabled": False, "reason": "no_account"})
+        keys = {str(l.get("grant_key")) for l in lots}
+        granted = False
+        if "legacy" not in keys and key not in keys:
+            granted = _smc_grant(email, key, "free", _SMC_FREE[key], meta={"note": "무료 조건 달성"})
+        st = _smc_status(email)
+        st["granted"] = bool(granted)
+        st["grantedKey"] = key if granted else None
+        st["grantedAmount"] = _SMC_FREE[key] if granted else 0
+        return jsonify(st)
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)[:160]}), 500
+
+
+@app.post("/api/credits/purchase/verify")
+def api_credits_purchase_verify():
+    """이용권 결제 검증 → 지급. 포트원에 imp_uid 로 실제 결제를 조회해 상태·금액·주문번호·구매자를 확인한다."""
+    try:
+        d = request.get_json(silent=True) or {}
+        email = str(d.get("email") or "").strip().lower()
+        product_id = str(d.get("product") or "").strip().lower()
+        imp_uid = str(d.get("imp_uid") or "").strip()
+        merchant_uid = str(d.get("merchant_uid") or "").strip()
+        if not email or product_id not in _SMC_PRODUCTS or not imp_uid:
+            return jsonify({"ok": False, "error": "bad_request", "message": "결제 정보가 올바르지 않습니다."}), 400
+        if not _smc_ready():
+            return jsonify({"ok": False, "error": "credits_not_ready", "message": "이용권 저장소가 준비되지 않았습니다. 관리자에게 문의해 주세요."}), 503
+        tok = _smc_portone_token()
+        if not tok:
+            return jsonify({"ok": False, "error": "payment_verify_not_configured",
+                            "message": "결제 검증이 설정되지 않아 이용권을 지급하지 못했습니다. 관리자에게 문의해 주세요."}), 503
+        r = http_requests.get(f"https://api.iamport.kr/payments/{imp_uid}", headers={"Authorization": tok}, timeout=15)
+        pay = ((r.json() or {}).get("response") or {}) if r.status_code == 200 else {}
+        if not pay:
+            return jsonify({"ok": False, "error": "payment_not_found", "message": "결제 내역을 찾을 수 없습니다."}), 400
+        why = _smc_check_payment(pay, email, product_id, merchant_uid or None)
+        if why:
+            print(f"[credits] 결제 검증 거부 {email[:3]}*** {product_id} imp_uid={imp_uid} → {why}", flush=True)
+            return jsonify({"ok": False, "error": "payment_mismatch", "message": why}), 400
+        granted, already = _smc_apply_purchase(email, product_id, pay, autopay=bool(d.get("autopay")))
+        st = _smc_status(email)
+        st["granted"] = bool(granted)
+        st["already"] = bool(already)
+        st["product"] = product_id
+        return jsonify(st)
+    except Exception as e:
+        print(f"[credits] 결제 검증 예외: {str(e)[:160]}", flush=True)
+        return jsonify({"ok": False, "error": "server_error", "message": "결제 확인 중 오류가 발생했습니다. 잠시 후 회원 플랜에서 다시 확인해 주세요."}), 500
+
+
+@app.post("/api/credits/autopay")
+def api_credits_autopay():
+    """자동충전 해제 전용 (켜는 것은 결제 검증을 거쳐야만 가능)"""
+    try:
+        d = request.get_json(silent=True) or {}
+        email = str(d.get("email") or "").strip().lower()
+        if not email or d.get("on") not in (False, 0, "false", "0"):
+            return jsonify({"ok": False, "error": "bad_request"}), 400
+        if not _smc_ready():
+            return jsonify({"ok": True, "enabled": False})
+        meta = _smc_meta_get(email)
+        ap = dict(meta.get("autopay") or {})
+        ap["on"] = False
+        _smc_meta_set(email, {"autopay": ap})
+        return jsonify(_smc_status(email))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)[:160]}), 500
+
+
+@app.post("/admin/credits/grant")
+def admin_credits_grant():
+    """관리자 수동 지급 (MASTER 전용) — body: {email, amount, note?}"""
+    if not verify_master(request):
+        return jsonify({"ok": False, "error": "MASTER 권한 필요"}), 403
+    try:
+        d = request.get_json(silent=True) or {}
+        email = str(d.get("email") or "").strip().lower()
+        amount = int(d.get("amount") or 0)
+        if not email or amount <= 0 or amount > 1000:
+            return jsonify({"ok": False, "error": "email, amount(1~1000) 필요"}), 400
+        if not _smc_ready():
+            return jsonify({"ok": False, "error": "sm_credit 테이블 없음"}), 503
+        _smc_ensure_init(email, _smc_lots(email))
+        _smc_grant(email, f"admin:{int(_smc_now().timestamp())}:{_smc_secrets.token_hex(2)}", "free", amount,
+                   meta={"note": str(d.get("note") or "관리자 지급")[:100]})
+        return jsonify(_smc_status(email))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)[:160]}), 500
+
+
 _SM_PRECHECK_HITS = {}
 _SM_PRECHECK_LOCK = _smw_threading.Lock()
 
