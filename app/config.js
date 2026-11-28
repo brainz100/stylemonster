@@ -25,3 +25,14 @@ window.CODIBANK_CONFIG = {
   supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyZ3NheXZscHpjYWN1cmNjempxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MjU4MTMsImV4cCI6MjA4OTQwMTgxM30.4_M245-q2LeFKRf6go587R0U2ocPNa9iSv3qHCQMOPA",  // ← Supabase 대시보드 anon public 키 (eyJhbGci...)
   // ─────────────────────────────────────────────────────────────
 };
+
+// ─── 2026-11-29 KST · TJ 지시 ─── 포트원 결제 설정 (회원 플랜 · 이용권 구매) ────────────
+//  merchantId : 포트원 콘솔 → 연동 정보 → 식별코드·API Keys → [V1 API] 탭의 '고객사 식별코드' (imp 로 시작)
+//               비워 두면 회원 플랜에서 결제 버튼을 눌러도 "결제 설정이 아직 준비되지 않았어요"만 표시됩니다.
+//  pg         : 포트원 콘솔 → 채널 관리에서 만든 채널의 PG 값 (예: 'tosspayments', 'html5_inicis')
+//  ※ REST API Key / Secret 은 여기에 넣지 않습니다 → Render 환경변수 PORTONE_IMP_KEY / PORTONE_IMP_SECRET
+window.PORTONE_CONFIG = {
+  merchantId: "",          // ← 고객사 식별코드를 따옴표 안에 넣으세요 (예: "imp12345678")
+  pg: "tosspayments",      // ← 채널 관리의 PG 값으로 맞추세요
+};
+// ─────────────────────────────────────────────────────────────────────────

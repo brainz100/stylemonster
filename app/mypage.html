@@ -3,6 +3,10 @@
 ═══════════════════════════════════════════════════════════════════════
 📋 수정 이력 (MODIFICATION HISTORY) — 최신순
 ═══════════════════════════════════════════════════════════════════════
+─── 2026-11-28 KST · TJ 지시 ─── [구독플랜 → 회원 플랜 · 통합 이용횟수]
+  액션 카드 제목 '구독플랜' → '회원 플랜', 보조 문구 '남은 횟수 확인 · 이용권 구매'.
+  통합 이용횟수(CodiBank.credits)가 켜져 있으면 칩 = 무료/12회 이용권/33회 이용권,
+  요약 줄 = '남은 이용 횟수 N회 (무료 a · 구매 b)'. 저장소가 없으면 이전 표시 그대로.
 ─── 2026-09-24 KST · TJ 지시 ─── [동의 관리 메뉴]
   '기타' 섹션 맨 위에 '동의 관리' 추가 → CodiBankConsent.openManage()
   (선택 동의 변경 · 사진/신체정보 삭제(프로필) · 회원탈퇴 경로 안내)
@@ -508,10 +512,11 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
     <div class="action-card plan" onclick="location.href='pricing.html'">
       <div class="action-card-icon"><span class="mi material-symbols-outlined">workspace_premium</span></div>
       <div class="action-card-body">
-        <div class="action-card-title" data-i18n="구독플랜">구독플랜
+        <!-- 2026-11-28 KST · TJ 지시 — 구독플랜 → 회원 플랜 (이용 횟수 구매 방식) -->
+        <div class="action-card-title"><span data-i18n="회원 플랜">회원 플랜</span>
           <span class="action-card-plan-chip" id="userPlanLabel">FREE</span>
         </div>
-        <div class="action-card-sub" id="actionPlanSub" data-i18n="사용량 확인 · 플랜 변경">사용량 확인 · 플랜 변경</div>
+        <div class="action-card-sub" id="actionPlanSub" data-i18n="남은 횟수 확인 · 이용권 구매">남은 횟수 확인 · 이용권 구매</div>
         <!-- ─── 2026-09-09 KST · TJ 지시 ─── 실사용량 요약: 코디핏 / 트라이온(옷장코디 포함) ─── -->
         <div id="smMypageQuota" style="display:none;margin-top:6px;font-size:11px;line-height:1.5;color:rgba(216,226,255,.62);"></div>
       </div>
@@ -772,6 +777,8 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
     "구독 Plan":           "Subscription Plan",
     "사진 · 신체정보 · 퍼스널컬러": "Photo · Body Info · Personal Color",
     "사용량 확인 · 플랜 변경": "Check Usage · Change Plan",
+    "회원 플랜":            "Member Plan",                       // 2026-11-28 KST · TJ 지시
+    "남은 횟수 확인 · 이용권 구매": "Uses left · Get a pass",
     "사용량 OK · Plan 변경": "Usage · Change Plan",
 
     // ── 구독플랜 (pricing.html) ──
@@ -1191,6 +1198,7 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
               _q.style.display = 'block';
             }
           }catch(_){}
+          try{ if(typeof _smMyCredits === 'function') _smMyCredits(); }catch(_){}   // 2026-11-28: 통합 이용횟수가 켜져 있으면 그 표시가 우선
         }
 
         // 초기: 보너스 0 으로 즉시 표시
@@ -1382,6 +1390,28 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
       }
     } catch(e) { console.warn('mypage init error', e); }
   })();
+
+  // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수: 회원 플랜 카드에 남은 횟수 표시 ───
+  function _smMyCredits(){
+    try{
+      var st = window.CodiBank && CodiBank.credits && CodiBank.credits.cached && CodiBank.credits.cached();
+      if(!st || !st.enabled) return;
+      var en = !!(window.CodiBankI18n && CodiBankI18n.isEn && CodiBankI18n.isEn());
+      var tiers = { free: ['무료','FREE'], pack12: ['12회 이용권','12-USE PASS'], pack33: ['33회 이용권','33-USE PASS'] };
+      var chip = document.getElementById('userPlanLabel');
+      if(chip) chip.textContent = (tiers[st.itemTier] || tiers.free)[en ? 1 : 0];
+      var q = document.getElementById('smMypageQuota');
+      if(q){
+        var bal = st.unlimited ? '∞' : Math.max(0, Number(st.balance) || 0);
+        q.innerHTML = en
+          ? ('Uses left <b style="color:#97FEED">' + bal + '</b>' + (st.unlimited ? '' : ' <span style="opacity:.7">(free ' + (st.free||0) + ' · paid ' + (st.paid||0) + ')</span>'))
+          : ('남은 이용 횟수 <b style="color:#97FEED">' + bal + '</b>회' + (st.unlimited ? '' : ' <span style="opacity:.7">(무료 ' + (st.free||0) + ' · 구매 ' + (st.paid||0) + ')</span>'));
+        q.style.display = 'block';
+      }
+    }catch(_){}
+  }
+  document.addEventListener('sm:credits', _smMyCredits);
+  setTimeout(_smMyCredits, 500); setTimeout(_smMyCredits, 2500);   // 이전 사용량 요약이 나중에 그려져도 다시 덮어씀
 
   function doLogout() {
     const en = window.CodiBankI18n && CodiBankI18n.isEn();

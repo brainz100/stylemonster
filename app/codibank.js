@@ -5,6 +5,15 @@
    각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
    점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+   ─── 2026-11-28 KST (🎟 통합 이용횟수 · 회원 플랜 — TJ 지시) ───
+     [신규] 파일 맨 끝 CodiBank.credits 모듈 — 서버(/api/credits/*) 잔여 횟수 캐시·표시·안내
+            · gate(): 각 페이지 한도 함수 맨 앞에서 호출 (null 이면 이전 월 한도 로직 그대로)
+            · afterGenerate(): 생성 완료 후 잔여 횟수 안내 팝업 (무료 3회 이하 매번 / 구매자 10회 1번·5회 이하 매번)
+            · checkMissions(): 프로필 사진 저장(+2)·아이템 3개 이상 등록(+3) 달성 시 서버에 지급 요청 — 서버가 1번만 지급
+            · [data-sm-credit-notice] 요소에 무료 횟수 안내 자동 표시, 조건을 채우면 숨김 · 주간 로그인 보너스 토스트
+     [수정] addItem — 통합 이용횟수 사용 시 아이템 한도: 무료 100 / 12회 이용권 500 / 33회 이용권 무제한(하루 100)
+            아이템 저장 직후 checkMissions() 호출
+
    ─── 2026-11-28 KST (🙂 프로필 사진·신체정보가 다시 로그인하면 사라지던 문제 — TJ 지시) ───
      [증상] 마이페이지에는 내 사진이 보이는데 코디핏·트라이온·AI옷장 생성에는 얼굴이 빠짐
      [원인] 프로필 저장은 이 기기(로컬)에만 됨(profile.html 은 Supabase SDK 미로드).
@@ -1138,32 +1147,41 @@ function getBackendBaseResolved() {
 
     // ── 전체 아이템 합산 체크 (카테고리별 아님)
     const totalItems = getItemsByUser(e).length;
-    const isUnlimited = planLimit === Infinity;
-    const effectiveLimit = isUnlimited ? Infinity : (planLimit + itemBonus);
+    // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(회원 플랜) 사용 시 아이템 한도:
+    //   무료 100개 / 12회 이용권 500개 / 33회 이용권 무제한(하루 100개). 서버 저장소가 없으면 이전 플랜 한도 그대로.
+    let _smIL = null;
+    try { _smIL = (window.CodiBank && window.CodiBank.credits && window.CodiBank.credits.itemLimits) ? window.CodiBank.credits.itemLimits() : null; } catch (_) { _smIL = null; }
+    const isUnlimited = _smIL ? (_smIL.limit === Infinity) : (planLimit === Infinity);
+    const effectiveLimit = _smIL ? _smIL.limit : (isUnlimited ? Infinity : (planLimit + itemBonus));
+    const dailyLimit = _smIL ? _smIL.daily : (isUnlimited ? DIAMOND_DAILY_ITEM_LIMIT : null);
 
     if (!isUnlimited && totalItems >= effectiveLimit) {
       return {
         ok: false,
-        error: `현재 플랜(${plan})의 아이템 등록 한도(${effectiveLimit}개)를 초과했습니다. 구독 업그레이드 또는 보너스 신청이 필요합니다.`,
+        error: _smIL
+          ? `아이템 등록 한도(${effectiveLimit}개)에 도달했습니다. 회원 플랜에서 이용권을 구매하면 더 등록할 수 있습니다.`
+          : `현재 플랜(${plan})의 아이템 등록 한도(${effectiveLimit}개)를 초과했습니다. 구독 업그레이드 또는 보너스 신청이 필요합니다.`,
         limit_exceeded: true,
       };
     }
 
-    // ── DIAMOND 일일 등록 한도 체크
-    if (isUnlimited) {
+    // ── 일일 등록 한도 체크 (무제한 등급)
+    if (dailyLimit) {
       try {
         const today = new Date().toISOString().slice(0, 10);
         const dayKey = 'cb_item_daily_' + e + '_' + today;
         const dayCount = parseInt(localStorage.getItem(dayKey) || '0');
-        if (dayCount >= DIAMOND_DAILY_ITEM_LIMIT) {
+        if (dayCount >= dailyLimit) {
           return {
             ok: false,
-            error: `다이아몬드 플랜의 일일 아이템 등록 한도(${DIAMOND_DAILY_ITEM_LIMIT}개)를 초과했습니다. 내일 다시 시도해주세요.`,
+            error: `하루 아이템 등록 한도(${dailyLimit}개)를 초과했습니다. 내일 다시 시도해주세요.`,
           };
         }
         localStorage.setItem(dayKey, String(dayCount + 1));
       } catch (_) {}
     }
+    // 아이템 3개 이상 등록 시 무료 이용 횟수 지급 확인 (저장 직후)
+    try { setTimeout(function(){ try { window.CodiBank && window.CodiBank.credits && window.CodiBank.credits.checkMissions(); } catch (_) {} }, 600); } catch (_) {}
 
     // [2026-09-22] 옛 페이지·캐시가 레거시 키(coat/jacket)를 보내도 새 체계로 저장
     const categoryKey = legacyCategoryToV2(item.categoryKey, item);
@@ -2888,4 +2906,297 @@ function _cbApplyGlobalEnLabels(){
     };
   }
   window.CodiBankConsent = { VERSION: VERSION, ITEMS: ITEMS, build: build, snapshot: snapshot, hasValid: hasValid, log: log, save: save, ensure: ensure, openManage: openManage, client: client, token: _token };
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(이용권) — CodiBank.credits
+   · 서버(/api/credits/*)가 잔여 횟수의 기준. 여기서는 캐시·표시·안내만 담당.
+   · 코디핏·트라이온·AI옷장 공통: 생성 전 gate() 로 잔여 확인, 생성 완료 후 afterGenerate() 로 안내 팝업.
+   · 무료 10회 = 가입 5 + 프로필 사진 저장 2 + 아이템 3개 이상 등록 3 (각 1번만 — 재지급 여부는 서버가 판단)
+   · 서버에 이용횟수 저장소가 없으면(enabled=false) 아무것도 바꾸지 않음 → 각 페이지의 이전 한도 로직이 그대로 동작
+   ═══════════════════════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  if(!window.CodiBank) return;
+  var CB = window.CodiBank;
+  var PLAN_URL = 'pricing.html';
+
+  function isEn(){ try{ return !!(window.CodiBankI18n && ((CodiBankI18n.isForeign && CodiBankI18n.isForeign()) || (CodiBankI18n.isEn && CodiBankI18n.isEn()))); }catch(_){ return false; } }
+  function T(ko, en){ return isEn() ? en : ko; }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[m]; }); }
+  function email(){ try{ var u = CB.getCurrentUser && CB.getCurrentUser(); return String((u && u.email) || '').trim().toLowerCase(); }catch(_){ return ''; } }
+  function base(){
+    try{ if(CB.getBackendBaseResolved){ var b = CB.getBackendBaseResolved(); if(b) return String(b).replace(/\/+$/, ''); } }catch(_){}
+    try{ if(window.CODIBANK_CONFIG && window.CODIBANK_CONFIG.backendBase) return String(window.CODIBANK_CONFIG.backendBase).replace(/\/+$/, ''); }catch(_){}
+    return 'https://codibank-api.onrender.com';
+  }
+  function ckey(e){ return 'sm_credits_' + (e || email()); }
+  function cached(){
+    var e = email(); if(!e) return null;
+    try{ var st = JSON.parse(localStorage.getItem(ckey(e)) || 'null'); return (st && typeof st === 'object') ? st : null; }catch(_){ return null; }
+  }
+  function emit(st){ try{ document.dispatchEvent(new CustomEvent('sm:credits', { detail: st || cached() })); }catch(_){} }
+  function save(st){
+    var e = email(); if(!e || !st || st.ok === false) return;
+    try{
+      st._at = Date.now();
+      localStorage.setItem(ckey(e), JSON.stringify(st));
+      // '10회 남음' 안내는 잔여가 다시 10회를 넘으면(재구매) 한 번 더 보여줄 수 있게 초기화
+      if(Number(st.balance) > 10) localStorage.removeItem('sm_credits_n10_' + e);
+    }catch(_){}
+    emit(st);
+  }
+
+  // ── 서버 조회 ──
+  var _inflight = null;
+  function refresh(opts){
+    var e = email(); if(!e) return Promise.resolve(null);
+    if(_inflight) return _inflight;
+    var touch = !!(opts && opts.touch);
+    _inflight = fetch(base() + '/api/credits/status/' + encodeURIComponent(e) + (touch ? '?touch=1' : ''))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(st){
+        _inflight = null;
+        if(!st) return cached();
+        save(st);
+        try{ if(st.enabled && st.weekly && st.weekly.grantedNow) toast(T('이번 주 로그인 보너스 +' + (st.weekly.amount || 1) + '회가 지급됐어요', 'Weekly login bonus: +' + (st.weekly.amount || 1))); }catch(_){}
+        if(!(opts && opts.noMissions)) checkMissions(st);
+        return st;
+      })
+      .catch(function(){ _inflight = null; return cached(); });
+    return _inflight;
+  }
+
+  // ── 무료 조건(프로필 사진 · 아이템 3개) 달성 확인 → 서버에 지급 요청 (서버가 1번만 지급) ──
+  function hasPhoto(){
+    var e = email(); if(!e) return false;
+    try{ if(localStorage.getItem('cb_photo_' + e)) return true; }catch(_){}
+    try{
+      var us = JSON.parse(localStorage.getItem('codibank_users') || '{}'); var u = us[e] || {};
+      if(u.photo || u.avatarFace) return true;
+    }catch(_){}
+    try{ var cu = CB.getCurrentUser && CB.getCurrentUser(); if(cu && (cu.photo || cu.avatarFace)) return true; }catch(_){}
+    return false;
+  }
+  function itemCount(){
+    try{ var e = email(); if(e && CB.getItemsByUser) return (CB.getItemsByUser(e) || []).length; }catch(_){}
+    return 0;
+  }
+  var _claiming = {};
+  function claim(key){
+    var e = email(); if(!e || _claiming[key]) return Promise.resolve(null);
+    _claiming[key] = true;
+    return fetch(base() + '/api/credits/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, key: key }) })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(st){
+        _claiming[key] = false;
+        if(st && st.ok !== false){
+          save(st);
+          if(st.granted) toast(key === 'photo'
+            ? T('프로필 사진 저장 보너스 +' + st.grantedAmount + '회가 지급됐어요', 'Profile photo bonus: +' + st.grantedAmount)
+            : T('아이템 등록 보너스 +' + st.grantedAmount + '회가 지급됐어요', 'Closet item bonus: +' + st.grantedAmount));
+        }
+        return st;
+      })
+      .catch(function(){ _claiming[key] = false; return null; });
+  }
+  function checkMissions(st){
+    st = st || cached();
+    if(!st || !st.enabled || st.legacy || st.unlimited || !st.missions) return;
+    try{
+      var m = st.missions;
+      if(m.photo && !m.photo.done && hasPhoto()) claim('photo');
+      else if(m.items && !m.items.done && itemCount() >= (m.items.need || 3)) claim('items');
+    }catch(_){}
+  }
+
+  // ── 생성 전 확인: 각 페이지의 한도 함수 맨 앞에서 호출. null 이면 이전 로직을 그대로 쓴다 ──
+  function gate(){
+    var st = cached();
+    if(!st || !st.enabled) return null;
+    var bal = st.unlimited ? 9999 : Math.max(0, Number(st.balance) || 0);
+    return {
+      credits: true, blocked: bal <= 0, remaining: bal,
+      totalLimit: Math.max(bal, 1), totalUsed: 0,
+      tryonRemaining: bal, tryonLimit: st.unlimited ? 9999 : Math.max(bal, 1), tryonUsed: 0,
+      aiclosetUsed: 0, dayAiclosetUsed: 0, dailyRemaining: null, planId: st.itemTier || 'free',
+      reason: bal <= 0 ? T('이용 횟수를 모두 사용했어요. 회원 플랜에서 이용권을 구매해 주세요.', 'You have no uses left. Get a pass in Member Plan.') : ''
+    };
+  }
+  function badgeText(){
+    var st = cached();
+    if(!st || !st.enabled) return null;
+    if(st.unlimited) return { text: T('이용 횟수 무제한', 'Unlimited'), low: false, empty: false };
+    var bal = Math.max(0, Number(st.balance) || 0);
+    return { text: bal > 0 ? T('남은 이용 횟수 ' + bal + '회', bal + ' uses left') : T('이용 횟수 소진', 'No uses left'), low: bal <= 3, empty: bal <= 0, balance: bal };
+  }
+
+  // ── 안내 UI (토스트 · 팝업) ──
+  function css(){
+    if(document.getElementById('smCreditCss')) return;
+    var s = document.createElement('style'); s.id = 'smCreditCss';
+    s.textContent =
+      '.smc-toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:100000;max-width:calc(100% - 32px);padding:11px 18px;border-radius:14px;background:#0B666A;color:#fff;font:600 13px/1.4 "Noto Sans KR",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}' +
+      '.smc-toast.on{opacity:1}' +
+      '.smc-bg{position:fixed;inset:0;z-index:100001;background:rgba(0,2,30,.62);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}' +
+      '.smc-sheet{width:100%;max-width:420px;border-radius:24px;background:#0A1238;border:1px solid rgba(151,254,237,.22);padding:22px 20px 18px;color:#fff;font-family:"Noto Sans KR","Inter",sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.5)}' +
+      '.smc-num{display:inline-flex;align-items:baseline;gap:4px;padding:6px 14px;border-radius:999px;background:rgba(151,254,237,.12);color:#97FEED;font-weight:800;font-size:13px;margin-bottom:12px}' +
+      '.smc-num b{font-size:22px;line-height:1}' +
+      '.smc-num.zero{background:rgba(248,113,113,.14);color:#fca5a5}' +
+      '.smc-title{font-size:18px;font-weight:800;line-height:1.35;margin-bottom:8px;letter-spacing:-.01em}' +
+      '.smc-body{font-size:13px;line-height:1.65;color:rgba(216,226,255,.78);margin-bottom:6px}' +
+      '.smc-list{margin:10px 0 2px;padding:0;list-style:none;font-size:12.5px;line-height:1.5;color:rgba(216,226,255,.85)}' +
+      '.smc-list li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:6px}' +
+      '.smc-list li b{color:#97FEED;white-space:nowrap}' +
+      '.smc-btns{display:flex;gap:8px;margin-top:16px}' +
+      '.smc-btn{flex:1;padding:13px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:rgba(216,226,255,.85);font:700 14px "Noto Sans KR",sans-serif;cursor:pointer}' +
+      '.smc-btn.main{flex:1.6;border:none;background:linear-gradient(135deg,#0E9D8E,#097E72);color:#fff}' +
+      '.smc-notice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:rgba(11,102,106,.22);border:1px solid rgba(151,254,237,.22);color:rgba(216,226,255,.9);font:500 12.5px/1.6 "Noto Sans KR",sans-serif;text-align:left}' +
+      '.smc-notice .ic{font-size:18px;line-height:1.2;flex-shrink:0}' +
+      '.smc-notice b{color:#97FEED;font-weight:800}' +
+      '.smc-notice .row{display:flex;justify-content:space-between;gap:10px}' +
+      '.smc-notice .done{opacity:.5;text-decoration:line-through}' +
+      '.smc-notice .hl{color:#fff;font-weight:700}';
+    document.head.appendChild(s);
+  }
+  var _toastT = null;
+  function toast(msg){
+    try{
+      css();
+      var el = document.getElementById('smcToast');
+      if(!el){ el = document.createElement('div'); el.id = 'smcToast'; el.className = 'smc-toast'; document.body.appendChild(el); }
+      el.textContent = msg; el.classList.add('on');
+      clearTimeout(_toastT); _toastT = setTimeout(function(){ el.classList.remove('on'); }, 3200);
+    }catch(_){}
+  }
+  function missionRows(st){
+    if(!st || st.legacy || !st.missions) return '';
+    var m = st.missions, out = '';
+    if(m.photo && !m.photo.done) out += '<li><span>' + esc(T('프로필 사진 저장', 'Save a profile photo')) + '</span><b>+' + m.photo.amount + T('회', '') + '</b></li>';
+    if(m.items && !m.items.done) out += '<li><span>' + esc(T('AI옷장에 아이템 ' + (m.items.need || 3) + '개 이상 등록', 'Add ' + (m.items.need || 3) + '+ closet items')) + '</span><b>+' + m.items.amount + T('회', '') + '</b></li>';
+    return out;
+  }
+  function popup(o){
+    try{
+      css();
+      var old = document.getElementById('smcPopup'); if(old) old.remove();
+      var bg = document.createElement('div'); bg.id = 'smcPopup'; bg.className = 'smc-bg';
+      bg.innerHTML = '<div class="smc-sheet" role="dialog" aria-modal="true">' +
+        (o.num != null ? '<div class="smc-num' + (o.num <= 0 ? ' zero' : '') + '">' + esc(T('남은 이용 횟수', 'Uses left')) + ' <b>' + o.num + '</b>' + esc(T('회', '')) + '</div>' : '') +
+        '<div class="smc-title">' + esc(o.title) + '</div>' +
+        '<div class="smc-body">' + esc(o.body) + '</div>' +
+        (o.listHtml ? '<ul class="smc-list">' + o.listHtml + '</ul>' : '') +
+        '<div class="smc-btns"><button type="button" class="smc-btn" id="smcClose">' + esc(o.closeLabel || T('나중에', 'Later')) + '</button>' +
+        '<button type="button" class="smc-btn main" id="smcGo">' + esc(o.goLabel || T('이용권 보기', 'View passes')) + '</button></div></div>';
+      document.body.appendChild(bg);
+      var close = function(){ try{ bg.remove(); }catch(_){} };
+      bg.addEventListener('click', function(ev){ if(ev.target === bg) close(); });
+      bg.querySelector('#smcClose').onclick = close;
+      bg.querySelector('#smcGo').onclick = function(){ close(); location.href = o.goUrl || PLAN_URL; };
+    }catch(_){}
+  }
+  // 잔여 0회 — 생성 시도 시
+  function showEmpty(){
+    var st = cached() || {};
+    popup({
+      num: 0,
+      title: T('이용 횟수를 모두 사용했어요', 'You have used all your uses'),
+      body: st.purchased
+        ? T('이용권을 새로 구매하면 바로 이어서 사용할 수 있어요.', 'Get a new pass to keep going.')
+        : T('무료 이용 횟수를 모두 사용했어요. 이용권을 구매하면 바로 이어서 사용할 수 있어요.', 'Your free uses are gone. Get a pass to keep going.'),
+      listHtml: missionRows(st),
+      goLabel: T('이용권 구매하기', 'Get a pass')
+    });
+  }
+  // 이미지 생성 완료 후 — 잔여 횟수 안내
+  //   무료 이용자(구매 이력 없음): 3회 남았을 때부터 매번 유료 전환 안내
+  //   이용권 구매자: 10회 남았을 때 1번, 5회 남았을 때부터 매번 재구매 안내
+  function maybePopup(st){
+    if(!st || !st.enabled || st.unlimited) return;
+    var bal = Math.max(0, Number(st.balance) || 0), e = email();
+    if(!st.purchased){
+      if(bal > 3) return;
+      popup({
+        num: bal,
+        title: bal > 0 ? T('무료 이용 횟수가 ' + bal + '회 남았어요', bal + ' free uses left') : T('무료 이용 횟수를 모두 사용했어요', 'Your free uses are gone'),
+        body: T('이용권을 구매하면 끊김 없이 계속 스타일링할 수 있어요. 12회 이용권 4,100원부터 시작해요.', 'Get a pass to keep styling without interruption. Passes start at ₩4,100 for 12 uses.'),
+        listHtml: missionRows(st)
+      });
+      return;
+    }
+    if(bal === 10){
+      try{ if(localStorage.getItem('sm_credits_n10_' + e)) return; localStorage.setItem('sm_credits_n10_' + e, '1'); }catch(_){}
+    } else if(bal > 5){
+      return;
+    }
+    popup({
+      num: bal,
+      title: bal > 0 ? T('이용 횟수가 ' + bal + '회 남았어요', bal + ' uses left') : T('이용 횟수를 모두 사용했어요', 'You have used all your uses'),
+      body: T('새 이용권을 구매하면 남은 횟수에 더해져요. 미리 준비해 두면 끊김 없이 사용할 수 있어요.', 'A new pass adds to what you have left. Top up now to avoid interruptions.'),
+      goLabel: T('이용권 구매하기', 'Get a pass')
+    });
+  }
+  // 생성 1장 완료 직후 각 페이지가 호출 (서버 차감은 /api/usage/record 가 처리)
+  function afterGenerate(){
+    var st = cached();
+    if(!st || !st.enabled || st.unlimited) return;
+    st.balance = Math.max(0, (Number(st.balance) || 0) - 1);
+    if(Number(st.paid) > 0) st.paid = Number(st.paid) - 1; else st.free = Math.max(0, (Number(st.free) || 0) - 1);
+    save(st);
+    var snap = { enabled: true, balance: st.balance, purchased: st.purchased, legacy: st.legacy, missions: st.missions };
+    setTimeout(function(){ maybePopup(snap); }, 1200);
+    setTimeout(function(){ refresh({ noMissions: true }); }, 2500);   // 서버 값으로 다시 맞춤
+  }
+
+  // ── 무료 10회 안내 박스: [data-sm-credit-notice="profile|aicloset|plan"] 요소에 자동 표시, 조건을 모두 채우면 숨김 ──
+  function renderNotice(el){
+    if(!el) return;
+    var st = cached(), ctx = el.getAttribute('data-sm-credit-notice') || '';
+    if(!st || !st.enabled || st.legacy || st.unlimited || !st.missions || !(st.missionsLeft > 0)){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    var m = st.missions, need = (m.items && m.items.need) || 3, have = Math.min(itemCount(), need);
+    var pDone = !!(m.photo && m.photo.done), iDone = !!(m.items && m.items.done);
+    if(ctx === 'profile' && pDone){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    if(ctx === 'aicloset' && iDone){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    css();
+    var rowP = '<div class="row' + (pDone ? ' done' : (ctx === 'profile' ? ' hl' : '')) + '"><span>' + esc(T('프로필 사진 저장', 'Save a profile photo')) + '</span><b>+' + m.photo.amount + T('회', '') + '</b></div>';
+    var rowI = '<div class="row' + (iDone ? ' done' : (ctx === 'aicloset' ? ' hl' : '')) + '"><span>' + esc(T('AI옷장 아이템 ' + need + '개 이상 등록', 'Add ' + need + '+ closet items')) + (iDone ? '' : ' (' + have + '/' + need + ')') + '</span><b>+' + m.items.amount + T('회', '') + '</b></div>';
+    var head = ctx === 'profile' ? T('프로필 사진을 저장하면 무료 이용 횟수 <b>+' + m.photo.amount + '회</b>', 'Save a profile photo to get <b>+' + m.photo.amount + '</b> free uses')
+             : ctx === 'aicloset' ? T('아이템을 ' + need + '개 이상 등록하면 무료 이용 횟수 <b>+' + m.items.amount + '회</b>', 'Add ' + need + '+ items to get <b>+' + m.items.amount + '</b> free uses')
+             : T('무료 이용 횟수 <b>' + st.missionsLeft + '회</b>를 더 받을 수 있어요', 'You can still earn <b>' + st.missionsLeft + '</b> free uses');
+    el.className = (el.className.replace(/\bsmc-notice\b/g, '').trim() + ' smc-notice').trim();
+    el.innerHTML = '<span class="ic">🎁</span><div style="flex:1;min-width:0"><div style="margin-bottom:4px">' + head + '</div>' +
+      (ctx === 'profile' ? rowI : ctx === 'aicloset' ? rowP : (rowP + rowI)) +
+      '<div style="margin-top:4px;font-size:11px;opacity:.6">' + esc(T('가입 기본 5회 + 사진 2회 + 아이템 3회 = 총 10회 · 각 1번만 지급돼요', 'Sign-up 5 + photo 2 + items 3 = 10 total · each granted once')) + '</div></div>';
+    el.style.display = 'flex';
+  }
+  function renderAllNotices(){ try{ document.querySelectorAll('[data-sm-credit-notice]').forEach(renderNotice); }catch(_){} }
+  document.addEventListener('sm:credits', renderAllNotices);
+
+  // ── 아이템 등록 한도 (codibank.js addItem 이 사용) ──
+  function itemLimits(){
+    var st = cached();
+    if(!st || !st.enabled) return null;
+    return { limit: (st.itemLimit == null ? Infinity : Number(st.itemLimit)), daily: (st.itemDaily == null ? null : Number(st.itemDaily)), tier: st.itemTier || 'free' };
+  }
+
+  CB.credits = {
+    cached: cached, refresh: refresh, gate: gate, badgeText: badgeText, afterGenerate: afterGenerate,
+    showEmpty: showEmpty, checkMissions: function(){ checkMissions(); }, claim: claim,
+    renderNotice: renderNotice, renderAllNotices: renderAllNotices, itemLimits: itemLimits, toast: toast,
+    _maybePopup: maybePopup
+  };
+
+  // ── 자동 시작: 로그인 상태의 일반 페이지에서 잔여 횟수 조회(+주간 보너스) ──
+  function boot(){
+    try{
+      var p = (location.pathname || '').toLowerCase();
+      if(/(login|signup|terms|privacy|refund|withdraw|admin)\.html/.test(p)) return;
+      if(!email()) return;
+      renderAllNotices();
+      refresh({ touch: true });
+    }catch(_){}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 300); });
+  else setTimeout(boot, 300);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && email()){ try{ checkMissions(); renderAllNotices(); }catch(_){} } });
 })();

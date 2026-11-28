@@ -1646,6 +1646,8 @@ main.pb-32{padding-bottom:10px !important;}   /* 2026-09-15 KST · TJ 지시 —
     <button type="button" class="sm-tab" data-tab="styling" role="tab"><span class="material-symbols-outlined">styler</span><span><b data-i18n="옷장">옷장</b> Styling</span></button>
     <button type="button" class="sm-tab" data-tab="items" role="tab"><span class="material-symbols-outlined">checkroom</span><span><b data-i18n="옷장">옷장</b> Items</span></button>
   </nav>
+  <!-- ─── 2026-11-28 KST · TJ 지시 ─── 무료 이용 횟수 안내: 아이템 3개 이상 등록 시 +3회 (조건을 채우면 자동으로 숨김 · codibank.js CodiBank.credits) -->
+  <div data-sm-credit-notice="aicloset" style="display:none;margin:10px 16px 0;"></div>
 
   <!-- [2026-04-08] AI 코디핏 → 코디핏 전용, Ai 옷장에서는 숨김 -->
   <div id="aiRecommendSection" style="display:none;">
@@ -2967,6 +2969,8 @@ function _syncUsageFromServer(){
 }
 setTimeout(_syncUsageFromServer, 800);
 function checkUnifiedUsage(feature){
+  // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(회원 플랜): 서버 잔여 횟수가 기준. 저장소가 없으면(null) 아래 이전 로직 그대로.
+  try{ var _smG = (window.CodiBank && CodiBank.credits && CodiBank.credits.gate) ? CodiBank.credits.gate() : null; if(_smG) return _smG; }catch(_){}
   // ★ 내옷장+트라이 온 합산(totalMonthly - totalCount) 기준
   // pricing.html이 저장한 cb_plan_info에서 totalLimit 읽기
   const _planInfo    = _getPlanInfo();
@@ -4866,6 +4870,8 @@ async function updateVTO(opts={}){
       if(faceRef) faceSrc = await CodiBank.getImageSrc(faceRef);
     }
   }catch(_){ faceSrc=''; }
+  // ─── 2026-11-28 KST · TJ 지시 ─── 기기 저장소(IDB) 원본이 없으면 마이페이지에 보이는 사진(cb_photo_/photo)으로 폴백
+  if(!faceSrc){ try{ faceSrc = (function(u){ try{ var em=String((u&&u.email)||''); var p=''; try{ p=localStorage.getItem('cb_photo_'+em)||''; }catch(_){} if(!p){ try{ var us=JSON.parse(localStorage.getItem('codibank_users')||'{}'); var ue=us[em]||us[em.toLowerCase()]; if(ue) p=ue.photo||''; }catch(_){} } if(!p) p=String((u&&u.photo)||''); return String(p).indexOf('data:')===0?p:''; }catch(_){ return ''; } })(user); }catch(_){ faceSrc=''; } }
   if(faceSrc){
     if(stepEl) stepEl.textContent='얼굴 사진 불러오는 중…';
     try{faceImg=await loadImg(faceSrc);}catch(e){console.warn('얼굴 로드 실패:',e);faceImg=null;faceSrc='';}
@@ -7933,6 +7939,8 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
     return null;
   }
   function check(){
+    // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(회원 플랜): 서버 잔여 횟수가 기준. 저장소가 없으면(null) 아래 이전 로직 그대로.
+  try{ var _smG = (window.CodiBank && CodiBank.credits && CodiBank.credits.gate) ? CodiBank.credits.gate() : null; if(_smG) return _smG; }catch(_){}
     const u = getUsage(), info = getPlanInfo();
     const planId = String((_user() && _user().plan) || 'free').toLowerCase();
     const coBase = (info && Number.isFinite(Number(info.codifitBase))) ? Number(info.codifitBase) : (CODIFIT_LIMITS[planId] || 3);
@@ -7957,6 +7965,8 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
     u.aiclosetCount = (u.aiclosetCount||0)+1; u.dayAiclosetCount = (u.dayAiclosetCount||0)+1; // 그중 옷장코디
     u.totalCount = (u.closetCount||0)+(u.tryonCount||0); u.dayTotal = (u.dayClosetCount||0)+(u.dayTryonCount||0);
     try{ localStorage.setItem(_key(), JSON.stringify(u)); }catch(_){}
+    // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수: 생성 완료 → 잔여 횟수 안내 팝업
+    try{ if(window.CodiBank && CodiBank.credits) CodiBank.credits.afterGenerate(); }catch(_){}
     const em = _em(), bb = _base(), usr = _user()||{};
     if(em !== 'guest' && bb){
       try{ fetch(bb+'/api/usage/record', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email:em, feature:'aicloset'}), keepalive:true }).catch(()=>{}); }catch(_){}
@@ -7982,6 +7992,22 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
   }
   function render(){
     const el = document.getElementById('smQuotaBar'); if(!el) return;
+    // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수: 전체 잔여 횟수 1줄 (코디핏·트라이온·AI옷장 공통 차감)
+    try{
+      const b = (window.CodiBank && CodiBank.credits && CodiBank.credits.badgeText) ? CodiBank.credits.badgeText() : null;
+      if(b){
+        el.innerHTML = `
+      <div class="sm-quota-top">
+        <span class="material-symbols-outlined" style="font-size:16px;color:${b.low?'#f87171':'#97FEED'};">${b.empty?'block':'toll'}</span>
+        <span class="sm-quota-main" style="${b.low?'color:#f87171;':''}">${b.text}</span>
+      </div>
+      <div class="sm-quota-foot">
+        <span>${_T('코디핏·트라이온·옷장코디 모두 1회씩 차감돼요', 'Codi Fit, Try-On and closet outfits each use 1')}</span>
+        <a href="pricing.html" class="sm-quota-link">${b.empty ? _T('이용권 구매','Get a pass') : _T('회원 플랜','Member Plan')}</a>
+      </div>`;
+        return;
+      }
+    }catch(_){}
     const c = check();
     const pct = c.tryonLimit ? Math.min(100, Math.round(c.tryonUsed / c.tryonLimit * 100)) : 0;
     const warn = c.blocked || c.tryonRemaining <= 1;
@@ -8000,6 +8026,7 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
       </div>`;
   }
   window.SM_QUOTA = { check, record, render, syncFromServer, getUsage };
+  try{ document.addEventListener('sm:credits', function(){ try{ render(); }catch(_){} }); }catch(_){}   // 2026-11-28: 통합 이용횟수 갱신 시 다시 그리기
   const boot = () => { render(); setTimeout(syncFromServer, 400); };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
@@ -8195,13 +8222,37 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
       return c.toDataURL('image/jpeg', 0.85);
     }catch(e){ console.warn('[SM] item image load fail', ref, e); return ''; }
   }
+  // ─── 2026-11-28 KST · TJ 지시 ─── 옷장코디 얼굴 사진 로드 보강
+  //   ① getUserFaceImageSrc 가 blob:/http 주소를 주면 그 주소를 직접 그려 dataURL 로 변환
+  //      (이전: 주소를 IDB 참조로 다시 조회 → 빈 값이 되어 얼굴 누락 가능)
+  //   ② 원본을 못 읽으면 마이페이지에 보이는 사진(cb_photo_/photo)으로 폴백
   async function faceDataUrl(){
+    const _toData = async (src)=>{
+      try{
+        src = String(src || ''); if(!src) return '';
+        if(src.startsWith('data:')) return await shrinkDataUrl(src, 640, 0.88);
+        if(/^(blob:|https?:)/i.test(src)){
+          const img = await loadImg(src);
+          const c = document.createElement('canvas'); const sc = Math.min(1, 640 / Math.max(img.naturalWidth||1, img.naturalHeight||1));
+          c.width = Math.round((img.naturalWidth||1) * sc); c.height = Math.round((img.naturalHeight||1) * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', 0.88);
+        }
+        return await refToDataUrl(src, 640);
+      }catch(_){ return ''; }
+    };
     try{
       let src = '';
-      if(typeof CodiBank.getUserFaceImageSrc === 'function') src = await CodiBank.getUserFaceImageSrc(user);
-      else { const r = String((user && (user.avatarFace || user.photo)) || '').trim(); if(r) src = await CodiBank.getImageSrc(r); }
-      if(!src) return '';
-      return String(src).startsWith('data:') ? await shrinkDataUrl(src, 640, 0.88) : await refToDataUrl(src, 640);
+      try{
+        if(typeof CodiBank.getUserFaceImageSrc === 'function') src = await CodiBank.getUserFaceImageSrc(user);
+        else { const r = String((user && (user.avatarFace || user.photo)) || '').trim(); if(r) src = await CodiBank.getImageSrc(r); }
+      }catch(_){ src = ''; }
+      let out = await _toData(src);
+      if(!String(out || '').startsWith('data:')){
+        const fb = (function(u){ try{ var em=String((u&&u.email)||''); var p=''; try{ p=localStorage.getItem('cb_photo_'+em)||''; }catch(_){} if(!p){ try{ var us=JSON.parse(localStorage.getItem('codibank_users')||'{}'); var ue=us[em]||us[em.toLowerCase()]; if(ue) p=ue.photo||''; }catch(_){} } if(!p) p=String((u&&u.photo)||''); return String(p).indexOf('data:')===0?p:''; }catch(_){ return ''; } })(user);
+        if(fb){ console.warn('[SM] face original unreadable → profile photo fallback'); out = await _toData(fb); }
+      }
+      return String(out || '').startsWith('data:') ? out : '';
     }catch(_){ return ''; }
   }
   // [2026-09-22] 최신 프로필(위치·체형이 페이지 로드 후 갱신될 수 있음)
@@ -8417,7 +8468,7 @@ var _origRC=renderCategories;renderCategories=function(){_origRC();renderClosetS
     // ─── 2026-09-09 KST · TJ 지시 ─── 한도 체크: 트라이온과 동일 풀 (SM_QUOTA)
     let usage = null;
     try{ usage = (window.SM_QUOTA && SM_QUOTA.check) ? SM_QUOTA.check() : { blocked:false }; }catch(_){ usage = { blocked:false }; }
-    if(usage && usage.blocked){ alert(usage.reason || _T('이미지 생성 한도를 모두 사용했어요.','Generation limit reached.')); try{ SM_QUOTA.render(); }catch(_){} return; }
+    if(usage && usage.blocked){ if(usage.credits && window.CodiBank && CodiBank.credits){ CodiBank.credits.showEmpty(); } else { alert(usage.reason || _T('이미지 생성 한도를 모두 사용했어요.','Generation limit reached.')); } try{ SM_QUOTA.render(); }catch(_){} return; }   /* 2026-11-28 KST · TJ 지시 — 통합 이용횟수 소진 시 이용권 안내 팝업 */
 
     const cands = collectCandidates();
     const haveTop = cands.some(c => c.slot==='top'), haveBottom = cands.some(c => c.slot==='bottom'), haveOne = cands.some(c => c.slot==='onepiece');

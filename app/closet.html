@@ -14,6 +14,12 @@
 각 항목은 실제 수정 지점(줄번호)에도 동일한 날짜/요약 주석이 존재합니다.
 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+─── 2026-11-28 KST · TJ 지시 (통합 이용횟수 · 회원 플랜) ───
+  ① 한도 확인(checkUnifiedUsage)·배지(updateQuotaBadge)가 통합 잔여 횟수(CodiBank.credits)를 우선 사용.
+  ② 생성 1장 완료 시 CodiBank.credits.afterGenerate() → 잔여 횟수 안내 팝업(무료 3회 이하 / 구매자 10회·5회 이하).
+  ③ 코디핏 요청·다시하기 시작 전에 잔여 0회면 생성하지 않고 이용권 안내 팝업.
+  ※ 서버에 이용횟수 저장소가 없으면 이전(월 한도) 로직 그대로 동작.
+
 ─── 2026-11-28 KST · TJ 지시 (3차 · 정면/후면 토글 좌우 배치 + 카드 아래 버튼 4개) ───
   ① 정면/후면 토글: 이미지 하단 중앙 → 좌(정면)·우(후면) 양쪽 끝으로 벌림 (.sm-pose-toggle space-between).
   ② 이미지 박스 아래 버튼 4개 복원(#smCardActions): 저장 · 공유 · 리셋 · 다시하기.
@@ -4299,9 +4305,12 @@ function _syncPlanInfoUsage(){
 function _recordClosetUsageOne(){
   recordUnifiedUsage('closet');   // closetCount +1
   _syncPlanInfoUsage();           // 구독플랜/마이페이지 연동
+  try{ if(window.CodiBank && CodiBank.credits) CodiBank.credits.afterGenerate(); }catch(_){}   // 2026-11-28 KST · TJ 지시 — 통합 이용횟수 안내
   try{ updateQuotaBadge(); }catch(_){}
 }
 function checkUnifiedUsage(feature){
+  // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수(회원 플랜): 서버 잔여 횟수가 기준. 저장소가 없으면(null) 아래 이전 로직 그대로.
+  try{ var _smG = (window.CodiBank && CodiBank.credits && CodiBank.credits.gate) ? CodiBank.credits.gate() : null; if(_smG) return _smG; }catch(_){}
   // ★ 내옷장+트라이 온 합산(totalMonthly - totalCount) 기준
   // pricing.html이 저장한 cb_plan_info에서 totalLimit 읽기
   // ─── 2026-04-26 KST v11 TJ 지시 ─── NaN 버그 수정
@@ -4380,6 +4389,11 @@ function checkUnifiedUsage(feature){
 function updateQuotaBadge(){
   const badge=document.getElementById('aiQuota');
   if(!badge) return;
+  // ─── 2026-11-28 KST · TJ 지시 ─── 통합 이용횟수: '남은 이용 횟수 N회' (코디핏·트라이온·AI옷장 공통)
+  try{
+    const _smB = (window.CodiBank && CodiBank.credits && CodiBank.credits.badgeText) ? CodiBank.credits.badgeText() : null;
+    if(_smB){ badge.className = 'ai-badge ' + (_smB.low ? 'danger' : 'gray'); badge.textContent = _smB.text; return; }
+  }catch(_){}
   try{
     // ─── 2026-05-09 KST · TJ 지시 ─── 코디핏 페이지: 코디핏 단독 한도 표시
     //   (구독플랜의 코디핏 한도와 정확히 일치하도록)
@@ -8530,6 +8544,8 @@ function setTomorrowDate(dateKey){
 
 async function armAndGenerate(mode){
   if(S.busy) return;
+  // ─── 2026-11-28 KST · TJ 지시 ─── 잔여 이용 횟수 0회 → 생성하지 않고 이용권 안내 (코디핏 요청·다시하기 공통)
+  try{ var _smE = (window.CodiBank && CodiBank.credits && CodiBank.credits.gate) ? CodiBank.credits.gate() : null; if(_smE && _smE.blocked){ CodiBank.credits.showEmpty(); return; } }catch(_){}
 
   // 직접입력 검증
   if(S.pk==='custom'){
@@ -12000,6 +12016,7 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
     }
   }
   function retryStepACard(idx){
+    try{ var _smE = (window.CodiBank && CodiBank.credits && CodiBank.credits.gate) ? CodiBank.credits.gate() : null; if(_smE && _smE.blocked){ CodiBank.credits.showEmpty(); return; } }catch(_){}   // 2026-11-28: 잔여 0회면 재시도도 안내
     fetchStepACard(idx).catch(()=>{});
   }
 
@@ -13694,6 +13711,8 @@ document.getElementById('newCatName')?.addEventListener('keydown',e=>{if(e.key==
   // ─── 외부 노출 ───
   // 기존 "추천 받기" 트리거에서 startStepA()를 호출하도록 연결
   window.runCodifitGridFlow = startStepA;
+  // 2026-11-28 KST · TJ 지시 — 통합 이용횟수 갱신 시 배지 다시 그리기
+  try{ document.addEventListener('sm:credits', function(){ try{ if(typeof updateQuotaBadge === 'function') updateQuotaBadge(); }catch(_){} }); }catch(_){}
   // 2026-11-28 KST · TJ 지시 (2차) — 도시 선택 버튼 초기 렌더 (지역 판별이 늦게 끝나는 경우 대비 재반영)
   try{
     const _smChipInit = () => { try{ _smRenderCityChips(); }catch(_){} };

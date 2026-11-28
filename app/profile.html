@@ -194,6 +194,8 @@ header h1{font-size:17px;font-weight:800;}
 </div>
 <style>@keyframes pcSpin{to{transform:rotate(360deg);}}</style>
 
+<!-- ─── 2026-11-28 KST · TJ 지시 ─── 무료 이용 횟수 안내: 프로필 사진 저장 시 +2회 (조건을 채우면 자동으로 숨김 · codibank.js CodiBank.credits) -->
+<div data-sm-credit-notice="profile" style="display:none;margin:14px 20px 0;"></div>
 <!-- 프로필 사진 -->
 <div style="display:flex;align-items:center;gap:16px;padding:20px 20px 16px;">
   <div class="photo-ring" style="flex-shrink:0;">
@@ -1058,6 +1060,8 @@ async function doSave(){
 
   if(res && res.ok){
     showToast(CodiBankI18n.t('✅ 프로필이 저장되었습니다.','✅ Profile saved.'));
+    // 2026-11-28 KST · TJ 지시 — 프로필 사진 저장 시 무료 이용 횟수 +2회 지급 확인 (서버가 1번만 지급 · 삭제 후 재등록해도 재지급 없음)
+    try{ if(window.CodiBank && CodiBank.credits) CodiBank.credits.checkMissions(); }catch(_){}
   // 마이페이지 동기화: localStorage에도 최신 프로필 반영
   try{
     var _stored = JSON.parse(localStorage.getItem('cb_user')||'{}');
