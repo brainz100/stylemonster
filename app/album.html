@@ -14,6 +14,10 @@
          ① 항목 제목(생성날짜/사용목적/대상/생성된 곳) 생략 → 한 줄 '미니멀룩 / Mine / 코디핏'. 글자 작게, 볼드 없음.
          ② 대상 표기: 내 이미지 → Mine · 남자 모델 → M.Model · 여자 모델 → W.Model · 썸바디 → Someone.
          ③ 생성 날짜는 이미지 박스 안 오른쪽 위(.acard-date-in)로 이동 — 한국어는 '11월28일(토)' 붙여 쓰기.
+  [3차 · 같은 날 TJ 지시] 2차 일부 정정
+         ① 생성 날짜: 이미지 박스 안 → 박스 밖 한 줄의 맨 앞 ('11월28일(토) / 오피스룩 / Mine / 코디핏').
+         ② 찜 하트(❤️): 정보 줄 오른쪽 → 이미지 박스 안 오른쪽 위.
+         ③ 보관일 칩(D-7 등) 표시 삭제. (찜하지 않은 코디 7일 후 자동 삭제 정책 자체는 그대로)
 ─── 2026-05-09 KST · TJ 지시 v33 ─── [가로 카드 디자인 + 트라이온 통합]
   [원인] 이전: 2열 grid + portrait 카드(10/16) — 가로 이미지(정+후면)이
          portrait 카드에 cover로 들어가서 좌측 절반(또는 단색)만 보임
@@ -312,13 +316,10 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
 .acard-img{width:100%;height:auto;max-height:80vh;object-fit:contain;}   /* 원본 비율 그대로 전체 표시 */
 .acard-img-wrap.is-loading .acard-img{height:100%;}
 .acard-info{padding:8px 4px 6px;position:relative;min-height:30px;}
-.ainfo-line{font-size:11.5px;font-weight:400;color:rgba(255,255,255,.78);line-height:1.5;padding-right:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* 2차: 한 줄 · 작게 · 볼드 없음 */
+.ainfo-line{font-size:11.5px;font-weight:400;color:rgba(255,255,255,.78);line-height:1.5;padding-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* 2차: 한 줄 · 작게 · 볼드 없음 */
 .ainfo-line .sep{color:rgba(151,254,237,.4);margin:0 5px;}
-.acard-date-in{position:absolute;top:8px;right:8px;z-index:15;font-size:10.5px;font-weight:400;line-height:1;padding:4px 8px;border-radius:9999px;background:rgba(7,19,42,.55);color:rgba(255,255,255,.92);font-family:'Inter','Noto Sans KR',sans-serif;pointer-events:none;white-space:nowrap;}   /* 2차: 생성 날짜 = 이미지 박스 안 오른쪽 위 */
-.ainfo-status{position:absolute;top:6px;right:4px;display:flex;align-items:center;gap:6px;}
-.ainfo-status .liked-badge,.ainfo-status .expire-chip{position:static;top:auto;left:auto;right:auto;}
-.ainfo-status .liked-badge{font-size:18px;filter:none;line-height:1;}
-.ainfo-status .expire-chip{background:rgba(151,254,237,.08);backdrop-filter:none;-webkit-backdrop-filter:none;}
+/* 3차: 찜 하트 = 이미지 박스 안 오른쪽 위 (기존 .liked-badge 의 left:8px 를 right 로) */
+.acard-img-wrap .liked-badge{left:auto;right:10px;top:8px;}
 </style>
 </head>
 <body>
@@ -563,9 +564,9 @@ function mkCard(entry) {
   // ─── 2026-11-28 KST · TJ 지시 ─── 이미지 박스에는 이미지만. 정보 4항목·보관일 칩·찜 배지는 박스 밖 하단
   const _en = !!(window.CodiBankI18n && CodiBankI18n.isEn());
   const _info = _infoOf(entry);
-  // 2차: 날짜는 이미지 박스 안 오른쪽 위. 한국어는 '11월28일(토)' 처럼 붙여 씀
+  // 3차: 날짜는 박스 밖 한 줄의 맨 앞. 한국어는 '11월28일(토)' 처럼 붙여 씀
   const _dateTx = (function(){ const t = fmt(entry.createdAt) || ''; const foreign = !!(window.CodiBankI18n && (CodiBankI18n.isEn() || (CodiBankI18n.isForeign && CodiBankI18n.isForeign()))); return foreign ? t : t.replace(/\s+/g, ''); })();
-  const _lineHtml = [_info.purpose, _info.subject, _info.place].filter(Boolean).map(_esc).join('<span class="sep">/</span>');
+  const _lineHtml = [_dateTx, _info.purpose, _info.subject, _info.place].filter(Boolean).map(_esc).join('<span class="sep">/</span>');   // 3차: 날짜를 맨 앞에
   wrap.innerHTML = `
     <div class="acard-img-wrap is-loading" id="iw_${entry.id}">
       <div class="acard-skeleton" id="sk_${entry.id}"></div>
@@ -573,17 +574,14 @@ function mkCard(entry) {
         <span class="material-symbols-outlined" style="font-size:32px;color:rgba(216,226,255,.1);">style</span>
       </div>
       <img id="img_${entry.id}" class="acard-img" src="" alt="" style="opacity:0;"/>
-      ${_dateTx ? '<div class="acard-date-in">' + _esc(_dateTx) + '</div>' : ''}
+      <!-- 3차: 찜 하트는 이미지 박스 안 오른쪽 위 -->
+      <div class="liked-badge" id="lbadge_${entry.id}"${isLiked?'':' style="display:none;"'}>❤️</div>
       <!-- 찜 상태 오버레이 (길게 누를 때만 잠깐 표시) -->
       <div class="like-overlay" id="lov_${entry.id}" style="display:none;">
         <span class="like-ov-emoji">${isLiked?'❤️':'🤍'}</span>
       </div>
     </div>
     <div class="acard-info">
-      <div class="ainfo-status">
-        ${(function(){ const d=_expireDaysLeft(entry); if(d===null) return '<div class="expire-chip" id="exp_'+entry.id+'" style="display:none;"></div>'; const warn=d<=2?' warn':''; const label=d<=0?(_en?'Today':'오늘 삭제'):'D-'+d; return '<div class="expire-chip'+warn+'" id="exp_'+entry.id+'" title="'+(_en?'Auto-deleted in '+Math.max(d,0)+' day(s) unless liked':'찜하지 않으면 '+Math.max(d,0)+'일 후 자동 삭제')+'">'+label+'</div>'; })()}
-        <div class="liked-badge" id="lbadge_${entry.id}"${isLiked?'':' style="display:none;"'}>❤️</div>
-      </div>
       <p class="ainfo-line">${_lineHtml}</p>
     </div>
   `;
