@@ -2270,6 +2270,16 @@ async function savePermEdit(email){
     else toast('저장 실패: '+d.error,true);
   }catch(e){toast('오류: '+e.message,true);}
 }
+// 2026-11-30 KST · TJ 지시 — 비밀번호 변경 실패 사유 표시 (저장 테이블이 없으면 실행할 SQL 파일 안내)
+function _pwFail(box,d){
+  if(!box)return;
+  box.style.display='block';box.style.background='#fff5f5';box.style.border='1px solid #fecaca';box.style.color='#c53030';
+  box.textContent='❌ '+((d&&d.error)||'변경 실패');
+  if(d&&d.store_error==='table_missing'){
+    var a=document.createElement('a');a.href='https://supabase.com/dashboard/project/drgsayvlpzcacurcczjq/sql/new';a.target='_blank';
+    a.textContent=' Supabase SQL Editor 열기 →';a.style.cssText='color:#1a5fb4;font-weight:700;margin-left:4px;';box.appendChild(a);
+  }
+}
 async function changeSelectedAdminPw(){
   var targetEmail=document.getElementById('pwTargetSelect').value;
   var nw=document.getElementById('acNewAdminPw').value;
@@ -2288,7 +2298,7 @@ async function changeSelectedAdminPw(){
       var r=await authFetch(B+'/admin/change-password',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({currentPassword:old,newPassword:nw,confirmPassword:conf})});
       var d=await r.json();
-      if(!d.ok){toast('변경 실패: '+(d.error||'오류'),true);return;}
+      if(!d.ok){toast('변경 실패',true);_pwFail(result,d);return;}   // 2026-11-30 KST · TJ 지시 — 실패 사유를 화면에 남김 (토스트는 3초 뒤 사라져 긴 안내를 읽을 수 없음)
       var nh=d.new_hash||await sha256(nw);
       _ME.hash=nh;
       sessionStorage.setItem('cb_admin',nh);
@@ -2297,7 +2307,7 @@ async function changeSelectedAdminPw(){
       // 타인 비밀번호 변경 (MASTER 전용)
       var r=await authFetch(B+'/admin/admins/'+encodeURIComponent(targetEmail),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPassword:nw})});
       var d=await r.json();
-      if(!d.ok){toast('변경 실패: '+d.error,true);return;}
+      if(!d.ok){toast('변경 실패',true);_pwFail(result,d);return;}
     }
     if(result){
       result.style.display='block';
