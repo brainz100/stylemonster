@@ -9694,6 +9694,19 @@ def _admin_sb_req(method, params=None, body=None):
 #   조치: 저장소 상태를 구분(ok/empty/unreachable/nokey) → 연결 실패 시에는 초기값을 저장소에 쓰지 않음,
 #         로그인 불일치 시 저장소를 다시 읽어 재확인, 저장 실패 시 변경을 취소하고 실패로 응답.
 _ADMIN_STORE_STATE = "unknown"   # ok | empty | unreachable | nokey
+_ADMIN_STORE_LAST_ERR = ""       # 마지막 저장 실패 사유: table_missing | auth | network | http_<코드>: <메시지>
+
+def _admin_store_err_msg():
+    """2026-11-30 KST · TJ 지시(2차) — 저장 실패 사유를 관리자가 바로 조치할 수 있는 문장으로"""
+    e = _ADMIN_STORE_LAST_ERR
+    if e == "table_missing":
+        return ("관리자 계정 저장 테이블(sm_admins)이 Supabase 에 없어서 비밀번호를 저장할 수 없습니다. "
+                "Supabase SQL Editor 에서 sm_admins_setup.sql 을 실행한 뒤 다시 변경해주세요. (변경되지 않았습니다)")
+    if e == "auth":
+        return ("Supabase 가 저장을 거부했습니다(권한 오류). Render 환경변수 SUPABASE_SERVICE_KEY 가 service_role 키인지 확인해주세요. (변경되지 않았습니다)")
+    if e == "network":
+        return "Supabase 에 연결하지 못했습니다(응답 없음). 잠시 후 다시 시도해주세요. (변경되지 않았습니다)"
+    return f"비밀번호를 저장하지 못했습니다 ({e or '원인 미상'}). 변경되지 않았습니다."
 _ADMIN_STORE_REFRESH_AT = 0.0
 
 def _admin_db_load_persistent():
@@ -9730,10 +9743,32 @@ def _admin_db_persist():
     rows = [{"email": em, "role": info.get("role", "SUB"), "hash": info.get("hash", ""), "permissions": info.get("permissions") or [],
              "name": info.get("name") or em, "updated_at": _dt_now_iso()} for em, info in _ADMIN_DB.items()]
     r = _admin_sb_req("POST", body=rows)
-    if r is not None and r.status_code not in (200, 201):
+    # ─── 2026-11-30 KST · TJ 지시(2차) ─── "저장소 연결 실패" 원인을 구분해서 알려주고, 고칠 수 있는 경우는 자동으로 다시 시도
+    #   · 테이블에 일부 열(name/permissions/updated_at)이 없어서 거부된 경우 → 꼭 필요한 열(email·role·hash)만으로 재시도
+    #   · 테이블 자체가 없는 경우 → 서버가 만들 수 없음. sm_admins_setup.sql 실행 안내 (오류 코드 table_missing)
+    global _ADMIN_STORE_LAST_ERR
+    _ADMIN_STORE_LAST_ERR = ""
+    _ok_codes = (200, 201, 204)
+    if r is not None and r.status_code not in _ok_codes:
         print(f"[ADMIN-DB] supabase upsert {r.status_code}: {r.text[:160]}", flush=True)
+        _txt = (r.text or "")
+        if r.status_code == 400 and ("PGRST204" in _txt or "column" in _txt.lower()):
+            r2 = _admin_sb_req("POST", body=[{"email": x["email"], "role": x["role"], "hash": x["hash"]} for x in rows])
+            if r2 is not None:
+                print(f"[ADMIN-DB] supabase upsert(필수 열만) {r2.status_code}: {(r2.text or '')[:120]}", flush=True)
+                r = r2
+    if r is None:
+        _ADMIN_STORE_LAST_ERR = "network"
+    elif r.status_code not in _ok_codes:
+        _txt = (r.text or "")
+        if r.status_code == 404 or "PGRST205" in _txt or "42P01" in _txt or "does not exist" in _txt or "Could not find the table" in _txt:
+            _ADMIN_STORE_LAST_ERR = "table_missing"
+        elif r.status_code in (401, 403):
+            _ADMIN_STORE_LAST_ERR = "auth"
+        else:
+            _ADMIN_STORE_LAST_ERR = f"http_{r.status_code}: {_txt[:140]}"
     # 2026-11-30 KST · TJ 지시 — 저장 결과: True=영구 저장됨 / False=저장 실패 / None=Supabase 키 없음(로컬 저장만)
-    _sb_saved = None if not os.environ.get("SUPABASE_SERVICE_KEY", "").strip() else bool(r is not None and r.status_code in (200, 201))
+    _sb_saved = None if not os.environ.get("SUPABASE_SERVICE_KEY", "").strip() else bool(r is not None and r.status_code in _ok_codes)
     # 삭제된 계정 정리: Supabase 에 있으나 메모리에 없는 행 제거
     try:
         g = _admin_sb_req("GET", params={"select": "email"})
@@ -11591,7 +11626,7 @@ def admin_update_admin(admin_email):
         if _save_admin_db() is False:
             _ADMIN_DB[email]["hash"] = _prev_hash
             os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
-            return jsonify({"ok": False, "error": "비밀번호를 저장하지 못했습니다(저장소 연결 실패). 변경되지 않았습니다. 잠시 후 다시 시도해주세요."}), 503
+            return jsonify({"ok": False, "error": _admin_store_err_msg(), "store_error": _ADMIN_STORE_LAST_ERR}), 503
         # 마스터 어드민이면 환경변수도 동기화
         if _ADMIN_DB[email].get("role") == "MASTER":
             os.environ["ADMIN_PW_HASH"] = _ADMIN_DB[email]["hash"]
@@ -11671,7 +11706,7 @@ def admin_change_password():
     if _persisted is False:
         _ADMIN_DB[caller_email]["hash"] = caller_info_prev_hash
         os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
-        return jsonify({"ok": False, "error": "비밀번호를 저장하지 못했습니다(저장소 연결 실패). 변경되지 않았습니다. 잠시 후 다시 시도해주세요."}), 503
+        return jsonify({"ok": False, "error": _admin_store_err_msg(), "store_error": _ADMIN_STORE_LAST_ERR}), 503
     # 마스터 어드민이면 환경변수도 동기화
     if caller_info.get("role") == "MASTER":
         os.environ["ADMIN_PW_HASH"] = new_hash
