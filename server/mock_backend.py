@@ -9687,9 +9687,22 @@ def _admin_sb_req(method, params=None, body=None):
     except Exception as e:
         print(f"[ADMIN-DB] supabase {method} error: {e}", flush=True); return None
 
+# ─── 2026-11-30 KST · TJ 지시 ─── 총괄관리자 비밀번호 변경 후 로그인 불가 오류 수정
+#   원인 ①: 서버 시작 순간 Supabase 조회가 일시 실패하면(타임아웃 등) "저장소 없음"으로 오인 → 초기 비밀번호로 계정을 만들고
+#            그 값을 sm_admins 에 덮어써서, 변경해 둔 비밀번호가 영구히 초기화됨.
+#   원인 ②: 변경 시 sm_admins 저장이 실패해도 "변경 완료"로 응답 → 서버 재시작(슬립 해제·재배포) 때 옛 비밀번호로 되돌아감.
+#   조치: 저장소 상태를 구분(ok/empty/unreachable/nokey) → 연결 실패 시에는 초기값을 저장소에 쓰지 않음,
+#         로그인 불일치 시 저장소를 다시 읽어 재확인, 저장 실패 시 변경을 취소하고 실패로 응답.
+_ADMIN_STORE_STATE = "unknown"   # ok | empty | unreachable | nokey
+_ADMIN_STORE_REFRESH_AT = 0.0
+
 def _admin_db_load_persistent():
     """Supabase → 로컬 JSON 순으로 관리자 계정 로드. 반환: dict 또는 None(저장소 없음)"""
+    global _ADMIN_STORE_STATE
     r = _admin_sb_req("GET", params={"select": "*", "limit": "200"})
+    if not os.environ.get("SUPABASE_SERVICE_KEY", "").strip(): _ADMIN_STORE_STATE = "nokey"
+    elif r is None or r.status_code != 200: _ADMIN_STORE_STATE = "unreachable"
+    else: _ADMIN_STORE_STATE = "ok" if (r.json() or []) else "empty"
     if r is not None and r.status_code == 200:
         rows = r.json() or []
         if rows:
@@ -9719,6 +9732,8 @@ def _admin_db_persist():
     r = _admin_sb_req("POST", body=rows)
     if r is not None and r.status_code not in (200, 201):
         print(f"[ADMIN-DB] supabase upsert {r.status_code}: {r.text[:160]}", flush=True)
+    # 2026-11-30 KST · TJ 지시 — 저장 결과: True=영구 저장됨 / False=저장 실패 / None=Supabase 키 없음(로컬 저장만)
+    _sb_saved = None if not os.environ.get("SUPABASE_SERVICE_KEY", "").strip() else bool(r is not None and r.status_code in (200, 201))
     # 삭제된 계정 정리: Supabase 에 있으나 메모리에 없는 행 제거
     try:
         g = _admin_sb_req("GET", params={"select": "email"})
@@ -9732,6 +9747,32 @@ def _admin_db_persist():
         with open(_ADMIN_LOCAL_STORE, "w", encoding="utf-8") as f: _json.dump(_ADMIN_DB, f, ensure_ascii=False)
     except Exception as e:
         print(f"[ADMIN-DB] local save fail: {e}", flush=True)
+    return _sb_saved
+
+def _admin_db_refresh(force=False):
+    """2026-11-30 KST · TJ 지시 — 저장소(sm_admins)를 다시 읽어 메모리와 맞춤. 저장소가 원본. 5초에 1회로 제한. 반환: 갱신 여부"""
+    global _ADMIN_DB, _ADMIN_STORE_REFRESH_AT
+    import time as _t
+    if not os.environ.get("SUPABASE_SERVICE_KEY", "").strip(): return False
+    if not force and _t.time() - _ADMIN_STORE_REFRESH_AT < 5: return False
+    _ADMIN_STORE_REFRESH_AT = _t.time()
+    r = _admin_sb_req("GET", params={"select": "*", "limit": "200"})
+    if r is None or r.status_code != 200: return False
+    rows = r.json() or []
+    db = {}
+    for row in rows:
+        em = str(row.get("email") or "").strip().lower()
+        if not em: continue
+        db[em] = {"role": row.get("role") or "SUB", "hash": row.get("hash") or "", "permissions": row.get("permissions") or [],
+                  "created_at": row.get("created_at") or "", "name": row.get("name") or em}
+    if not db or _MASTER_EMAIL not in db: return False   # 비었거나 마스터가 없으면 메모리 유지
+    global _ADMIN_STORE_STATE
+    _ADMIN_STORE_STATE = "ok"
+    if db == _ADMIN_DB: return False
+    _ADMIN_DB = db
+    os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
+    print(f"[ADMIN-DB] 저장소 재로드 — 관리자 {len(db)}명", flush=True)
+    return True
 
 def _dt_now_iso():
     import datetime as _d
@@ -9784,7 +9825,11 @@ def _init_admin_db():
             "name": "마스터 관리자",
         }
     }
-    _admin_db_persist()   # 2026-09-15 KST · TJ 지시 — 최초 1회 기본 계정을 영구 저장 (이후엔 저장소가 원본)
+    # 2026-11-30 KST · TJ 지시 — 저장소 조회가 "실패"한 경우엔 쓰지 않음 (변경해 둔 비밀번호를 초기값으로 덮어쓰던 원인). 비어 있을 때만 저장.
+    if _ADMIN_STORE_STATE != "unreachable":
+        _admin_db_persist()   # 2026-09-15 KST · TJ 지시 — 최초 1회 기본 계정을 영구 저장 (이후엔 저장소가 원본)
+    else:
+        print("[ADMIN-DB] 시작 시 저장소 조회 실패 — 초기값을 저장소에 쓰지 않음 (로그인 시 재조회)", flush=True)
 
 _init_admin_db()
 
@@ -9837,7 +9882,7 @@ _auto_sync_master_to_supabase()
 def _save_admin_db():
     """변경사항 저장 — 2026-09-15 KST · TJ 지시: 인메모리 + Supabase sm_admins(영구) 동시 저장"""
     os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
-    _admin_db_persist()
+    return _admin_db_persist()   # 2026-11-30 — True/False/None (영구 저장 결과)
 
 def _admin_sync_auth_password(email: str, new_pw: str):
     """2026-09-15 KST · TJ 지시 — 마스터 비밀번호 변경 시 Supabase Auth 계정 비밀번호도 갱신 (실패해도 관리자페이지엔 영향 없음)"""
@@ -11411,7 +11456,14 @@ def admin_login():
     if not email or not pw:
         return jsonify({"ok": False, "error": "이메일과 비밀번호를 입력하세요."}), 400
     pw_hash = _hl.sha256(pw.encode()).hexdigest()
+    # 2026-11-30 KST · TJ 지시 — 시작 때 저장소를 못 읽었으면 먼저 다시 읽음 (초기값으로 떠 있는 상태 해소)
+    if _ADMIN_STORE_STATE == "unreachable":
+        _admin_db_refresh(force=True)
     info = _ADMIN_DB.get(email)
+    if not info or info.get("hash") != pw_hash:
+        # 2026-11-30 KST · TJ 지시 — 메모리와 저장소가 어긋났을 수 있음 → 저장소(원본)를 다시 읽고 한 번 더 확인
+        if _admin_db_refresh():
+            info = _ADMIN_DB.get(email)
     if not info or info.get("hash") != pw_hash:
         return jsonify({"ok": False, "error": "이메일 또는 비밀번호가 올바르지 않습니다."}), 401
     return jsonify({
@@ -11533,7 +11585,13 @@ def admin_update_admin(admin_email):
     if new_pw:
         if len(new_pw) < 4:
             return jsonify({"ok": False, "error": "비밀번호 4자 이상"}), 400
+        _prev_hash = _ADMIN_DB[email].get("hash", "")
         _ADMIN_DB[email]["hash"] = _hl.sha256(new_pw.encode()).hexdigest()
+        # 2026-11-30 KST · TJ 지시 — 영구 저장이 실패하면 변경을 취소하고 실패로 응답 (재시작 때 되돌아가는데 "완료"로 보이던 문제)
+        if _save_admin_db() is False:
+            _ADMIN_DB[email]["hash"] = _prev_hash
+            os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
+            return jsonify({"ok": False, "error": "비밀번호를 저장하지 못했습니다(저장소 연결 실패). 변경되지 않았습니다. 잠시 후 다시 시도해주세요."}), 503
         # 마스터 어드민이면 환경변수도 동기화
         if _ADMIN_DB[email].get("role") == "MASTER":
             os.environ["ADMIN_PW_HASH"] = _ADMIN_DB[email]["hash"]
@@ -11606,8 +11664,14 @@ def admin_change_password():
 
     # 새 해시 생성 → _ADMIN_DB 즉시 갱신 (재시작 없이 반영)
     new_hash = _hl.sha256(new_pw.encode("utf-8")).hexdigest()
+    caller_info_prev_hash = caller_info.get("hash", "")
     _ADMIN_DB[caller_email]["hash"] = new_hash
-    _save_admin_db()
+    # 2026-11-30 KST · TJ 지시 — 영구 저장 실패 시 변경 취소 + 실패 응답
+    _persisted = _save_admin_db()
+    if _persisted is False:
+        _ADMIN_DB[caller_email]["hash"] = caller_info_prev_hash
+        os.environ[_admin_db_key()] = _json.dumps(_ADMIN_DB, ensure_ascii=False)
+        return jsonify({"ok": False, "error": "비밀번호를 저장하지 못했습니다(저장소 연결 실패). 변경되지 않았습니다. 잠시 후 다시 시도해주세요."}), 503
     # 마스터 어드민이면 환경변수도 동기화
     if caller_info.get("role") == "MASTER":
         os.environ["ADMIN_PW_HASH"] = new_hash
@@ -11617,6 +11681,7 @@ def admin_change_password():
         "ok": True,
         "message": "비밀번호가 즉시 변경되었습니다.",
         "new_hash": new_hash,
+        "persisted": bool(_persisted),   # 2026-11-30 — True: sm_admins 영구 저장 완료 / False: Supabase 키 없음(재배포 시 소실)
     })
 
 
@@ -18250,6 +18315,68 @@ def admin_credits_grant():
         _smc_grant(email, f"admin:{int(_smc_now().timestamp())}:{_smc_secrets.token_hex(2)}", "free", amount,
                    meta={"note": str(d.get("note") or "관리자 지급")[:100]})
         return jsonify(_smc_status(email))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)[:160]}), 500
+
+
+# ─── 2026-11-30 KST · TJ 지시 ─── 관리자페이지 '회원 플랜' 반영: 회원별 남은 이용 횟수·이용권 등급 일괄 조회 (MASTER 전용)
+#   앱에 한 번도 접속하지 않은 회원(통합 이용횟수 초기화 전)은 목록에 없음 → 관리자페이지에서 '미접속'으로 표시.
+@app.get("/admin/credits/summary")
+def admin_credits_summary():
+    if not verify_master(request):
+        return jsonify({"ok": False, "error": "MASTER 권한 필요"}), 403
+    try:
+        if not _smc_ready():
+            return jsonify({"ok": True, "enabled": False, "list": []})
+        now = _smc_now()
+        lots = []
+        for off in range(0, 50000, 1000):   # 1,000행씩 (PostgREST 기본 상한)
+            r = sb_query("GET", "sm_credit_lots", params={"select": "email,kind,remaining,expires_at,grant_key", "order": "id.asc",
+                                                           "limit": "1000", "offset": str(off)})
+            if r.status_code != 200:
+                raise RuntimeError(f"lots {r.status_code}")
+            page = r.json() or []
+            lots.extend(page)
+            if len(page) < 1000:
+                break
+        metas = {}
+        rm = sb_query("GET", "sm_credit_meta", params={"select": "*", "limit": "10000"})
+        if rm.status_code == 200:
+            for m in (rm.json() or []):
+                metas[str(m.get("email") or "").lower()] = m
+        agg = {}
+        for l in lots:
+            em = str(l.get("email") or "").lower()
+            if not em:
+                continue
+            a = agg.setdefault(em, {"email": em, "free": 0, "paid": 0, "purchased": False, "legacy": False, "paidExpiresAt": None})
+            if l.get("kind") == "paid":
+                a["purchased"] = True
+            if str(l.get("grant_key")) == "legacy":
+                a["legacy"] = True
+            rem = int(l.get("remaining") or 0)
+            if rem <= 0 or not _smc_lot_alive(l, now):
+                continue
+            if l.get("kind") == "paid":
+                a["paid"] += rem
+                ex = str(l.get("expires_at") or "")
+                if ex and (a["paidExpiresAt"] is None or ex < a["paidExpiresAt"]):
+                    a["paidExpiresAt"] = ex
+            else:
+                a["free"] += rem
+        out = []
+        for em, a in agg.items():
+            m = metas.get(em) or {}
+            mm = m.get("meta") if isinstance(m.get("meta"), dict) else m
+            tier = str((mm or {}).get("item_tier") or "free")
+            if tier not in _SMC_ITEM_LIMITS:
+                tier = "free"
+            a.update({"balance": a["free"] + a["paid"], "itemTier": tier, "usedTotal": int((mm or {}).get("used_total") or 0),
+                      "lastSeenAt": (mm or {}).get("last_seen_at"), "unlimited": bool(_smc_unlimited(em))})
+            out.append(a)
+        out.sort(key=lambda x: x["email"])
+        return jsonify({"ok": True, "enabled": True, "list": out,
+                        "products": [dict(p, id=k) for k, p in _SMC_PRODUCTS.items()], "free": dict(_SMC_FREE, weekly=_SMC_WEEKLY)})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)[:160]}), 500
 
