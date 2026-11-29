@@ -374,8 +374,8 @@
 
 /* ── 풋바: Floating Glassmorphic Bar ── */
 .cb-nav{position:fixed;bottom:0;left:0;right:0;z-index:99999;padding:0 16px 10px;pointer-events:none;padding-bottom:max(10px,env(safe-area-inset-bottom));}
-/* ─── 2026-11-29 KST · TJ 지시(W+안 승인) ─── 네비게이션바: 흰색 아웃라인 추가 + 비활성 아이콘·글자 밝게(.4 → .82). 배경·선택 탭·크기·위치·메뉴 구성은 그대로 */
-.cb-nav-inner{pointer-events:all;max-width:440px;margin:0 auto;height:62px;border-radius:9999px;background:rgba(7,19,42,.55);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);box-shadow:0 24px 48px -8px rgba(2,13,36,.45),inset 0 0 0 1px rgba(255,255,255,.75);display:flex;justify-content:space-around;align-items:center;padding:0 6px;}
+/* ─── 2026-11-29 KST · TJ 지시(G안 승인) ─── 네비게이션바: 민트(세컨 컬러) 얇은 테두리 + 안에서 밖으로 번지는 글로우 (흰색 아웃라인 대체). 비활성 아이콘·글자 밝게(.4 → .82) 유지. 배경·선택 탭·크기·위치·메뉴 구성은 그대로 */
+.cb-nav-inner{pointer-events:all;max-width:440px;margin:0 auto;height:62px;border-radius:9999px;background:rgba(7,19,42,.55);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);box-shadow:0 24px 48px -8px rgba(2,13,36,.45),inset 0 0 0 1px rgba(151,254,237,.55),inset 0 0 12px rgba(151,254,237,.10),0 0 14px 1px rgba(151,254,237,.30),0 0 30px 4px rgba(53,162,159,.22);display:flex;justify-content:space-around;align-items:center;padding:0 6px;}
 .cb-nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:rgba(216,226,255,.82);text-decoration:none;padding:6px 7px;border-radius:9999px;transition:all .2s;font-family:'Inter','Noto Sans KR',sans-serif;}
 .cb-nav-tab .ni{font-family:'Material Symbols Outlined';font-size:22px;line-height:1;font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 22;}
 .cb-nav-tab .nl{font-size:9px;font-weight:600;letter-spacing:.02em;}
