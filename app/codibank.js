@@ -1214,6 +1214,7 @@ function getBackendBaseResolved() {
 
     // 새 카테고리면 유저 카테고리에도 추가
     addCategoriesToUser(e, [categoryKey]);
+    try { setTimeout(function(){ try { window.CodiBank && window.CodiBank.itemStats && window.CodiBank.itemStats.sync(); } catch (_) {} }, 800); } catch (_) {}   // 2026-11-30 KST · TJ 지시 — 관리자 집계용 아이템 수 보고
 
     return { ok: true, item: saved };
   }
@@ -1267,6 +1268,7 @@ function getBackendBaseResolved() {
       try { items[idx] = before; } catch (_) {}
       return { ok: false, error: (saveRes && saveRes.error) ? saveRes.error : '저장에 실패했습니다.' };
     }
+    try { setTimeout(function(){ try { window.CodiBank && window.CodiBank.itemStats && window.CodiBank.itemStats.sync(); } catch (_) {} }, 800); } catch (_) {}   // 2026-11-30 KST · TJ 지시 — 관리자 집계용 아이템 수 보고
 
     return { ok: true, item: next };
   }
@@ -1290,6 +1292,7 @@ function getBackendBaseResolved() {
       try { items.splice(idx, 0, removed); } catch (_) {}
       return { ok: false, error: (saveRes && saveRes.error) ? saveRes.error : '삭제에 실패했습니다.' };
     }
+    try { setTimeout(function(){ try { window.CodiBank && window.CodiBank.itemStats && window.CodiBank.itemStats.sync(); } catch (_) {} }, 800); } catch (_) {}   // 2026-11-30 KST · TJ 지시 — 관리자 집계용 아이템 수 보고
 
     return { ok: true, item: removed };
   }
@@ -3203,4 +3206,55 @@ function _cbApplyGlobalEnLabels(){
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 300); });
   else setTimeout(boot, 300);
   document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && email()){ try{ checkMissions(); renderAllNotices(); }catch(_){} } });
+})();
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── 2026-11-30 KST · TJ 지시 ─── 옷장 아이템 집계 보고 (CodiBank.itemStats)
+//   배경: 옷장 아이템은 이 기기의 브라우저에만 저장되어 서버·관리자페이지가 회원별 개수를 알 수 없었음.
+//   동작: 아이템 '개수'만(전체 + 카테고리별) 내 계정 정보(user_metadata.item_stats)에 기록 → 관리자페이지 회원현황에서 집계.
+//         사진·이름 등 아이템 내용은 보내지 않음. 값이 바뀌었을 때만, 4초 모아서 1번 전송. 실패해도 앱 동작에는 영향 없음.
+//   형식: { t: 전체 개수, c: { outer: 2, top: 5, ... }, at: 기록 시각 }
+// ═══════════════════════════════════════════════════════════════════════
+(function(){
+  var CB = window.CodiBank; if(!CB) return;
+  var ALIAS = { coat: 'outer', jacket: 'outer' };
+  var timer = null, sending = false;
+  function me(){ try{ var u = CB.getCurrentUser && CB.getCurrentUser(); return (u && u.email) ? String(u.email).trim().toLowerCase() : ''; }catch(_){ return ''; } }
+  function compute(em){
+    var c = {}, t = 0, list = [];
+    try{ list = CB.getItemsByUser(em) || []; }catch(_){ list = []; }
+    list.forEach(function(it){
+      var k = String((it && it.categoryKey) || 'etc'); k = ALIAS[k] || k;
+      if(!/^[a-z0-9_]{1,24}$/i.test(k)) k = 'etc';
+      c[k] = (c[k] || 0) + 1; t++;
+    });
+    return { t: t, c: c };
+  }
+  function sig(st){ return st.t + '|' + Object.keys(st.c).sort().map(function(k){ return k + ':' + st.c[k]; }).join(','); }
+  async function send(){
+    if(sending) return; var em = me(); if(!em) return;
+    var st = compute(em), sg = sig(st), key = 'sm_item_stats_sig_' + em;
+    try{ if(localStorage.getItem(key) === sg) return; }catch(_){}
+    if(!window.CodiBankConsent || !CodiBankConsent.client) return;
+    sending = true;
+    try{
+      var sb = await CodiBankConsent.client(); if(!sb) return;
+      var ss = await sb.auth.getSession();
+      if(!(ss && ss.data && ss.data.session)) return;   // Supabase 로그인 상태가 아니면 보내지 않음
+      var r = await sb.auth.updateUser({ data: { item_stats: { t: st.t, c: st.c, at: new Date().toISOString() } } });
+      if(r && r.error) return;
+      try{ localStorage.setItem(key, sg); }catch(_){}
+    }catch(_){} finally{ sending = false; }
+  }
+  function sync(){ try{ clearTimeout(timer); }catch(_){} timer = setTimeout(function(){ send(); }, 4000); }
+  CB.itemStats = { sync: sync, compute: compute, _send: send };
+  function boot(){
+    try{
+      var p = (location.pathname || '').toLowerCase();
+      if(/(login|signup|terms|privacy|refund|withdraw|admin)\.html/.test(p)) return;
+      if(me()) sync();
+    }catch(_){}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 1500); });
+  else setTimeout(boot, 1500);
 })();

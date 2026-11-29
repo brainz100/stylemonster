@@ -12,6 +12,8 @@
   · 일반현황: '구독플랜 제공량' 표 → '회원 플랜(이용권)' 표, '회원 구분 비율' 차트 → 무료/12회권/33회권
   · 회원현황: '이용 횟수 지급'(POST /admin/credits/grant) · 회원 목록에 회원 플랜/남은 횟수 열(GET /admin/credits/summary)
               (목록 머리글 11칸·내용 8칸으로 어긋나 있던 것도 8칸으로 맞춤)
+  · 회원현황 '이달 사용량' 표: 회원별 코디핏 · 트라이온 · AI옷장 각각 '최근 N회 / 합계 N회' + 최근 접속시간 (14칸 → 5칸)
+  · 같은 표에 Total(세 기능 이달 합계) · 옷장 아이템(전체 · 카테고리별, 회원 계정 정보 item_stats) 열 추가 + 카테고리별 전체 합계 줄
   · 결제현황: 이용권(12회/33회) 필터 · 지급 횟수 표시
   · AI 이미지 및 영상: '구독플랜' 표기 → '회원 플랜', 플랜 필터를 실제 데이터로 구성
   · 계정관리: 옛 월별 보너스(코디핏/트라이온·아이템)는 통합 이용 횟수 적용 중 앱에 반영되지 않는다는 안내 추가,
@@ -294,7 +296,7 @@ body {
     <div class="kpi" id="kuUsageCloset"><div class="kpi-l">코디핏</div><div class="kpi-v">0</div><div class="kpi-s">회</div></div>
     <div class="kpi" id="kuUsageCodi"><div class="kpi-l">트라이온 풀</div><div class="kpi-v">0</div><div class="kpi-s">회</div></div>
 <div class="kpi" id="kuUsageAicloset"><div class="kpi-l">옷장코디</div><div class="kpi-v">0</div><div class="kpi-s">회 (풀 포함)</div></div>
-    <div class="kpi" id="kuUsageItems"><div class="kpi-l">아이템등록</div><div class="kpi-v">0</div><div class="kpi-s">건</div></div>
+    <div class="kpi" id="kuUsageItems"><div class="kpi-l">옷장 아이템 (전체)</div><div class="kpi-v">0</div><div class="kpi-s">개</div></div><!-- 2026-11-30 KST · TJ 지시 — 회원이 보고한 현재 옷장 아이템 합계 -->
   </div>
   <div class="row r4" style="margin-bottom:10px;">
     <div class="kpi" id="kuUsageUsers"><div class="kpi-l">활성 사용자</div><div class="kpi-v">0</div><div class="kpi-s">명</div></div>
@@ -302,11 +304,14 @@ body {
     <div class="kpi" style="opacity:0;pointer-events:none"></div>
     <div class="kpi" style="opacity:0;pointer-events:none"></div>
   </div>
+  <!-- 2026-11-30 KST · TJ 지시 — 옷장 아이템 카테고리별 합계 (전체 회원) -->
+  <div id="usageItemCats" style="font-size:12px;color:#555;margin:0 2px 10px;line-height:1.7;"></div>
   <div class="tw">
     <div id="usageColWarn" style="display:none;margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0c27b;color:#8a5a00;font-size:12px;">⚠ Supabase <code>user_usage</code> 에 <code>aicloset_count</code> 컬럼이 없어 옷장코디가 0 으로 표시됩니다. SQL Editor 에서 <code>sm_usage_setup.sql</code> 을 실행하세요.</div>
-<!-- 2026-09-10 KST · TJ 지시 — 옷장코디 열 추가: 트라이온 풀 = 페이지 + 옷장코디 (프론트/마이페이지와 동일 정의) -->
-<table><thead><tr><th>이메일</th><th>닉네임</th><th>성별</th><th>코디핏</th><th title="트라이온 페이지 단독">트라이온</th><th title="Ai옷장 옷장코디 (트라이온 풀에서 차감)">옷장코디</th><th title="트라이온 페이지 + 옷장코디">트라이온 풀</th><th>합계</th><th>아이템등록</th><th>오늘 코디핏</th><th>오늘 트라이온 풀</th><th>오늘 옷장코디</th><th>오늘 아이템</th><th>최종갱신</th></tr></thead>
-    <tbody id="tUsageSummary"><tr><td colspan="14" class="ld"><span class="sp"></span>불러오는 중...</td></tr></tbody></table>
+<!-- ─── 2026-11-30 KST · TJ 지시 ─── 회원별 표 단순화: 코디핏 · 트라이온 · AI옷장 각각 '최근 N회 / 합계 N회' + 최근 접속시간
+     최근 = 마지막으로 이용한 날의 횟수 · 합계 = 이달 합계 · 트라이온 = 트라이온 페이지 단독(AI옷장 제외) -->
+<table><thead><tr><th>이메일</th><th style="text-align:center;color:#0B666A" title="최근 = 마지막 이용일 · 합계 = 이달">코디핏</th><th style="text-align:center;color:#b41a6a" title="트라이온 페이지에서 만든 이미지 (AI옷장 제외)">트라이온</th><th style="text-align:center;color:#6a1fb4" title="AI옷장 옷장코디">AI옷장</th><th style="text-align:center" title="코디핏 + 트라이온 + AI옷장 이달 합계">Total</th><!-- 2026-11-30 KST · TJ 지시 — 3개 합계 --><th title="회원이 앱에서 보고한 현재 옷장 아이템 수 (전체 · 카테고리별)">옷장 아이템</th><!-- 2026-11-30 KST · TJ 지시 — 회원별 옷장 아이템 --><th>최근 접속시간</th></tr></thead>
+    <tbody id="tUsageSummary"><tr><td colspan="7" class="ld"><span class="sp"></span>불러오는 중...</td></tr></tbody></table>
   </div>
 </div>
 
@@ -1712,11 +1717,32 @@ async function loadMemberBonuses(){
   }catch(_){}
 }
 
+// ─── 2026-11-30 KST · TJ 지시 ─── 옷장 아이템 집계 (회원 계정 정보 user_metadata.item_stats — 앱이 개수만 보고)
+var ITEM_CAT={outer:'겉옷',top:'상의',pants:'바지',skirt:'스커트',onepiece:'원피스',shoes:'신발',bag:'가방',socks:'양말/타이즈',watch:'시계',scarf:'스카프/머플러',etc:'패션소품',bottom:'하의',acc:'악세서리'};
+var ITEM_CAT_ORDER=['outer','top','pants','skirt','onepiece','shoes','bag','socks','watch','scarf','etc'];
+function _itemStats(md){var s=md&&md.item_stats;if(!s||typeof s!=='object')return null;var c=(s.c&&typeof s.c==='object')?s.c:{};return {t:parseInt(s.t||0)||0,c:c,at:s.at||''};}
+function _itemCatKeys(c){return ITEM_CAT_ORDER.filter(function(k){return c[k]>0;}).concat(Object.keys(c).filter(function(k){return ITEM_CAT_ORDER.indexOf(k)<0&&c[k]>0;}));}
+function _itemCatText(c){return _itemCatKeys(c).map(function(k){return _wdEsc(ITEM_CAT[k]||k)+' '+(parseInt(c[k])||0);}).join(' · ');}
+function _itemCell(md){
+  var s=_itemStats(md);
+  if(!s) return '<span style="color:#aaa;font-size:10px" title="이 회원의 앱이 아직 아이템 수를 보고하지 않았습니다 (업데이트 후 앱 접속 시 반영)">미집계</span>';
+  var det=_itemCatText(s.c);
+  return '<b style="font-size:13px;color:#1a5fb4">'+s.t+'</b><span style="color:#888;font-size:11px">개</span>'+(det?'<div style="font-size:10.5px;color:#666;line-height:1.5;margin-top:1px">'+det+'</div>':'');
+}
+function _renderItemTotals(){
+  var el=document.getElementById('usageItemCats'); if(!el) return;
+  var tot=0,cats={},rep=0;
+  (aU||[]).forEach(function(u){var s=_itemStats(u.user_metadata);if(!s)return;rep++;tot+=s.t;Object.keys(s.c).forEach(function(k){cats[k]=(cats[k]||0)+(parseInt(s.c[k])||0);});});
+  kpi('kuUsageItems',tot,'개 · 보고 회원 '+rep+'명');
+  el.innerHTML=rep?('<b style="color:#071952">카테고리별 등록 합계</b> &nbsp;'+(_itemCatText(cats)||'없음')+' &nbsp;<span style="color:#999">(전체 '+tot+'개 · 아이템 수를 보고한 회원 '+rep+'명 / 전체 '+(aU||[]).length+'명)</span>')
+    :'<span style="color:#999">옷장 아이템 집계: 아직 보고한 회원이 없습니다. 회원이 업데이트된 앱에 접속하면 반영됩니다.</span>';
+}
+
 // ══ [2026-04-09 추가] 이달 사용량 현황 (서버 Supabase) ══
 async function ldUsageSummary(){
   var tbody=document.getElementById('tUsageSummary');
   if(!tbody) return;
-  tbody.innerHTML='<tr><td colspan="14" class="ld"><span class="sp"></span>불러오는 중...</td></tr>';
+  tbody.innerHTML='<tr><td colspan="7" class="ld"><span class="sp"></span>불러오는 중...</td></tr>';
   try{
     var r=await authFetch(B+'/admin/usage/summary');
     if(!r.ok) throw new Error('status '+r.status);
@@ -1746,7 +1772,7 @@ async function ldUsageSummary(){
     kpi('kuUsageCloset', sumCloset);
     kpi('kuUsageCodi', sumCodi, '페이지 '+Math.max(0,sumCodi-sumAic)+' + 옷장코디 '+sumAic);
     kpi('kuUsageAicloset', sumAic);
-    kpi('kuUsageItems', sumItems);
+    // 2026-11-30 KST · TJ 지시 — 옷장 아이템 KPI 는 _renderItemTotals() 가 채움 (옛 item_count 는 앱에서 기록하지 않아 항상 0)
     if(d.aicloset_column===false){ try{ var _w=document.getElementById('usageColWarn'); if(_w){ _w.style.display='block'; } }catch(_){} }
     kpi('kuUsageUsers', list.length);
     // ─── 2026-06-30 KST · TJ 지시 ─── 런웨이 영상 생성 집계(서버 runway_count) ───
@@ -1762,39 +1788,42 @@ async function ldUsageSummary(){
     }catch(_){}
 
     if(!list.length){
-      tbody.innerHTML='<tr><td colspan="14" class="empty">이달 사용 기록이 없습니다</td></tr>';
+      tbody.innerHTML='<tr><td colspan="7" class="empty">이달 사용 기록이 없습니다</td></tr>';
       return;
     }
+    // ─── 2026-11-30 KST · TJ 지시 ─── '최근 N회 / 합계 N회' + 최근 접속시간
+    //   최근 접속시간 = 앱 접속 기록(회원 플랜 last_seen) · 로그인 · 마지막 이용 중 가장 늦은 시각
+    function _uc(recent,total,color){
+      return '<td style="text-align:center;white-space:nowrap"><span style="color:#888;font-size:11px">최근</span> <b style="color:'+color+'">'+recent+'</b><span style="color:#888;font-size:11px">회</span>'
+        +' <span style="color:#ccc">/</span> <span style="color:#888;font-size:11px">합계</span> <b style="color:'+color+'">'+total+'</b><span style="color:#888;font-size:11px">회</span></td>';
+    }
+    function _lastSeen(em,x){
+      var c=(typeof _creditMap!=='undefined'&&_creditMap[em])||{}, u=userMap[em]||{}, best=0;
+      [c.lastSeenAt,u.last_sign_in_at,x.updated_at].forEach(function(v){ if(!v)return; var t=new Date(v).getTime(); if(!isNaN(t)&&t>best)best=t; });
+      if(!best) return '-';
+      var d=new Date(best);
+      return (d.getMonth()+1)+'.'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    }
+    _renderItemTotals();   // 2026-11-30 KST · TJ 지시 — 전체 회원 카테고리별 합계
     var h='';
     list.forEach(function(x){
-      var upd = x.updated_at ? new Date(x.updated_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '-';
-      // ─── 2026-04-21: 닉네임/성별 조회 ───
       var em=(x.email||'').toLowerCase();
-      var u=userMap[em]||{};
-      var md=u.user_metadata||{};
-      var nickname=md.nickname||md.display_name||md.name||'';
-      var nnTxt=nickname?'<span style="color:#071952;font-weight:600">'+nickname+'</span>':'<span style="color:#ccc;font-size:10px">—</span>';
-      var genTxt=md.gender?gb(md.gender):'<span style="color:#ccc;font-size:10px">—</span>';
+      var acM=parseInt(x.aicloset_count||0), acD=parseInt(x.day_aicloset_count||0);
+      var trM=(x.tryon_page_count!=null)?parseInt(x.tryon_page_count||0):Math.max(0,parseInt(x.tryon_count||0)-acM);
+      var trD=Math.max(0,parseInt(x.day_tryon_count||0)-acD);
       h+='<tr>'
         +'<td style="font-weight:600;color:#071952">'+(x.email||'')+'</td>'
-        +'<td>'+nnTxt+'</td>'
-        +'<td style="text-align:center">'+genTxt+'</td>'
-        +'<td style="text-align:center;color:#0B666A;font-weight:600">'+(x.closet_count||0)+'</td>'
-        +'<td style="text-align:center;color:#b41a6a;font-weight:600">'+(x.tryon_page_count!=null?x.tryon_page_count:Math.max(0,parseInt(x.tryon_count||0)-parseInt(x.aicloset_count||0)))+'</td>'
-        +'<td style="text-align:center;color:#6a1fb4;font-weight:600">'+(x.aicloset_count||0)+'</td>'
-        +'<td style="text-align:center;color:#b41a6a;font-weight:700">'+(x.tryon_count||0)+'</td>'
-        +'<td style="text-align:center;font-weight:700;color:#071952">'+(x.total_count||0)+'</td>'
-        +'<td style="text-align:center;font-weight:700;color:#1a5fb4">'+(x.item_count||0)+'</td>'
-        +'<td style="text-align:center;color:#0B666A">'+(x.day_closet_count||0)+'</td>'
-        +'<td style="text-align:center;color:#b41a6a">'+(x.day_tryon_count||0)+'</td>'
-        +'<td style="text-align:center;color:#6a1fb4">'+(x.day_aicloset_count||0)+'</td>'
-        +'<td style="text-align:center;font-weight:600;color:#1a5fb4">'+(x.day_item_count||0)+'</td>'
-        +'<td style="font-size:10px;color:#888">'+upd+'</td>'
+        +_uc(parseInt(x.day_closet_count||0),parseInt(x.closet_count||0),'#0B666A')
+        +_uc(trD,trM,'#b41a6a')
+        +_uc(acD,acM,'#6a1fb4')
+        +'<td style="text-align:center;white-space:nowrap"><b style="font-size:14px;color:#071952">'+(parseInt(x.closet_count||0)+trM+acM)+'</b><span style="color:#888;font-size:11px">회</span></td>'   // 2026-11-30 KST · TJ 지시 — Total = 세 기능 이달 합계
+        +'<td>'+_itemCell((userMap[em]||{}).user_metadata)+'</td>'   // 2026-11-30 KST · TJ 지시 — 옷장 아이템(전체 · 카테고리별)
+        +'<td style="white-space:nowrap;color:#555">'+_lastSeen(em,x)+'</td>'
         +'</tr>';
     });
     tbody.innerHTML=h;
   }catch(e){
-    tbody.innerHTML='<tr><td colspan="14" class="empty">사용량 조회 실패: '+String(e.message||e)+'</td></tr>';
+    tbody.innerHTML='<tr><td colspan="7" class="empty">사용량 조회 실패: '+String(e.message||e)+'</td></tr>';
   }
 }
 
@@ -1810,6 +1839,7 @@ async function ldCredits(){
     (d.list||[]).forEach(function(x){ _creditMap[(x.email||'').toLowerCase()]=x; });
     var w=document.getElementById('crWarn'); if(w) w.style.display=_creditOn?'none':'block';
     renderU(); drawUserCharts();
+    try{ if(aU&&aU.length) ldUsageSummary(); }catch(_){}   // 2026-11-30 — 최근 접속시간(앱 접속 기록) 반영. 회원 목록이 비어 있으면 호출하지 않음(서로 다시 부르는 반복 방지)
   }catch(_){}
 }
 async function applyMemberBonus(){
