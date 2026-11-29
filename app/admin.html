@@ -7,6 +7,15 @@
 각 항목은 실제 수정 지점에도 동일한 날짜/요약 주석이 존재합니다.
 점검 시 이 블록만 읽어도 파일의 최신 상태와 변경 이력을 알 수 있습니다.
 
+─── 2026-11-30 KST · TJ 지시 ─── [회원 플랜(이용권) 반영]
+  구독플랜(FREE/SILVER/GOLD/DIAMOND) 기준 화면을 회원 플랜(무료 10회 / 12회 이용권 / 33회 이용권 · 통합 이용 횟수) 기준으로 변경.
+  · 일반현황: '구독플랜 제공량' 표 → '회원 플랜(이용권)' 표, '회원 구분 비율' 차트 → 무료/12회권/33회권
+  · 회원현황: '이용 횟수 지급'(POST /admin/credits/grant) · 회원 목록에 회원 플랜/남은 횟수 열(GET /admin/credits/summary)
+              (목록 머리글 11칸·내용 8칸으로 어긋나 있던 것도 8칸으로 맞춤)
+  · 결제현황: 이용권(12회/33회) 필터 · 지급 횟수 표시
+  · AI 이미지 및 영상: '구독플랜' 표기 → '회원 플랜', 플랜 필터를 실제 데이터로 구성
+  · 계정관리: 옛 월별 보너스(코디핏/트라이온·아이템)는 통합 이용 횟수 적용 중 앱에 반영되지 않는다는 안내 추가,
+              테스트 계정 초기 지급을 통합 이용 횟수로 변경, 테스트 계정 카드 버튼(따옴표 오류로 동작 안 함) 수정
 ─── 2026-10-14 KST · TJ 지시 ─── [알림 채널 상태] 앱 푸시(VAPID) · 카카오톡 나에게 보내기(KAKAO_REST_API_KEY) · 알림톡 준비 상태를 한 카드에 표시
 ─── 2026-10-09 KST · TJ 지시 ─── [카카오 알림톡]
   회원현황 탭 '탈퇴 현황' 아래 '카카오 알림톡' 카드: 설정 상태(누락 환경변수 표시) + 테스트 발송
@@ -189,7 +198,7 @@ body {
 </div>
 
 <!-- ─── 2026-09-10 KST · TJ 지시 ─── 엔진 · 구독플랜 정보 패널 (/admin/engine-config) ─── -->
-<div class="sec-t" style="margin:14px 2px 8px;font-size:13px;"><span class="mi">memory</span>AI 엔진 · 구독플랜 현황 <span style="font-size:10px;color:#888;font-weight:500;">(서버 engine-config 기준)</span></div>
+<div class="sec-t" style="margin:14px 2px 8px;font-size:13px;"><span class="mi">memory</span>AI 엔진 · 회원 플랜 현황 <span style="font-size:10px;color:#888;font-weight:500;">(서버 engine-config 기준)</span></div>
 <div class="row r2">
   <div class="card" style="padding:12px 14px;">
     <div style="font-size:12px;font-weight:700;color:#071952;margin-bottom:8px;">서비스별 생성 엔진</div>
@@ -197,15 +206,15 @@ body {
     <tbody id="tEngine"><tr><td colspan="3" class="ld"><span class="sp"></span></td></tr></tbody></table>
   </div>
   <div class="card" style="padding:12px 14px;">
-    <div style="font-size:12px;font-weight:700;color:#071952;margin-bottom:8px;">구독플랜 제공량 (2026-09-10 개정)</div>
-    <table style="width:100%;font-size:12px;text-align:center;"><thead><tr><th style="text-align:left">플랜</th><th>월 요금</th><th>코디핏</th><th>트라이온·옷장코디</th><th>아이템</th></tr></thead>
+    <!-- 2026-11-30 KST · TJ 지시 — 구독플랜 표 → 회원 플랜(이용권) 표 -->
+    <div style="font-size:12px;font-weight:700;color:#071952;margin-bottom:8px;">회원 플랜 · 이용권 (2026-11-28 개정)</div>
+    <table style="width:100%;font-size:12px;text-align:center;"><thead><tr><th style="text-align:left">구분</th><th>가격</th><th>이용 횟수</th><th>유효기간</th><th>아이템 등록</th></tr></thead>
     <tbody>
-      <tr><td style="text-align:left;font-weight:600">FREE</td><td>₩0</td><td>3</td><td>2</td><td>20</td></tr>
-      <tr><td style="text-align:left;font-weight:600">SILVER</td><td>₩6,900</td><td>10</td><td>10</td><td>100</td></tr>
-      <tr><td style="text-align:left;font-weight:600">GOLD</td><td>₩18,900</td><td>20</td><td>30</td><td>300</td></tr>
-      <tr><td style="text-align:left;font-weight:600">DIAMOND</td><td>₩35,900</td><td>30</td><td>50</td><td>무제한 (1일 30)</td></tr>
+      <tr><td style="text-align:left;font-weight:600">무료</td><td>₩0</td><td>10회 (가입 5 + 사진 2 + 아이템 3)</td><td>기한 없음</td><td>100개</td></tr>
+      <tr><td style="text-align:left;font-weight:600">12회 이용권</td><td>₩4,100</td><td>12회</td><td>구매일부터 1년</td><td>500개</td></tr>
+      <tr><td style="text-align:left;font-weight:600">33회 이용권</td><td>₩9,900</td><td>33회</td><td>구매일부터 1년</td><td>무제한 (하루 100개)</td></tr>
     </tbody></table>
-    <div style="font-size:10.5px;color:#888;margin-top:6px;">코디핏 1회 = 1st 4장 + 3rd 고화질 1장 · 옷장코디는 트라이온 풀에서 차감</div>
+    <div style="font-size:10.5px;color:#888;margin-top:6px;">코디핏 · 트라이온 · AI옷장 공통 — 이미지 1장 = 1회 차감 · 매주 1회 로그인 시 무료 +1회</div>
   </div>
 </div>
 <div class="row r2">
@@ -218,7 +227,7 @@ body {
 </div>
 <div class="row r2">
 <div class="chart-box"><h3>회원 성별 비율</h3><div class="chart-wrap"><canvas id="chGender"></canvas></div></div>
-<div class="chart-box"><h3>회원 구분 비율</h3><div class="chart-wrap"><canvas id="chPlan"></canvas></div></div>
+<div class="chart-box"><h3>회원 플랜 비율</h3><div class="chart-wrap"><canvas id="chPlan"></canvas></div></div>
 </div>
 <div class="links">
 <a class="lk" href="https://supabase.com/dashboard/project/drgsayvlpzcacurcczjq/auth/users" target="_blank"><span class="mi">shield_person</span>Supabase</a>
@@ -230,7 +239,7 @@ body {
 
 <!-- ═══ 회원현황 ═══ -->
 <div class="tp" id="p-users">
-<div class="tab-desc"><div class="td-icon">👥</div><div><div class="td-title">회원현황</div><div class="td-text">가입 회원 목록과 통계를 관리합니다. 회원 검색, 플랜 확인, 가입일 등을 조회하고 필요 시 회원을 삭제할 수 있습니다.</div></div></div>
+<div class="tab-desc"><div class="td-icon">👥</div><div><div class="td-title">회원현황</div><div class="td-text">가입 회원 목록과 통계를 관리합니다. 회원 검색, 회원 플랜 · 남은 이용 횟수 확인, 이용 횟수 지급, 필요 시 회원 삭제를 할 수 있습니다.</div></div></div>
 <div style="display:flex;justify-content:flex-end;margin:2px 0 10px;"><button class="rb" onclick="refreshUsers()"><span class="mi">refresh</span>이 페이지 새로고침</button></div>
 <div class="row r4">
 <div class="kpi" id="kuTotal"><div class="kpi-l">전체</div><div class="kpi-v">—</div><div class="kpi-u">명</div></div>
@@ -243,33 +252,32 @@ body {
 <div class="chart-box"><h3>성별 / 회원구분</h3><div class="chart-wrap"><canvas id="chU3"></canvas></div></div>
 </div>
 
-<!-- 회원 이미지 생성횟수 추가 (MASTER 전용) -->
+<!-- ─── 2026-11-30 KST · TJ 지시 ─── 이용 횟수 지급 (통합 이용 횟수 · MASTER 전용) — 옛 '코디핏/트라이온 생성횟수 추가' 대체 -->
 <div class="sec" id="secMemberBonus" style="display:none;">
   <div class="sec-h">
-    <div class="sec-t"><span class="mi">add_card</span>회원 이미지 생성횟수 추가</div>
+    <div class="sec-t"><span class="mi">add_card</span>이용 횟수 지급 <span style="font-size:10px;color:#888;font-weight:500;">(회원 플랜 · 통합 이용 횟수)</span></div>
   </div>
   <p style="font-size:11px;color:#666;margin-bottom:10px;line-height:1.6;">
-    특정 회원에게 이번달 <b style="color:#0B666A">코디핏</b>과 <b style="color:#b41a6a">트라이 온</b> 이미지 생성횟수를 <b>각각 별도로</b> 추가 지급합니다.<br>
-    ✦ 아래 목록의 <b style="color:#0B666A">횟수지급</b> 버튼으로 빠르게 적용하거나 이메일을 직접 입력하세요.
+    특정 회원에게 <b style="color:#0B666A">무료 이용 횟수</b>를 추가로 지급합니다. 코디핏 · 트라이온 · AI옷장 어디서든 쓸 수 있고 기한 없이 유지됩니다.<br>
+    ✦ 아래 회원 목록의 <b style="color:#0B666A">횟수지급</b> 버튼을 누르면 이메일이 자동으로 채워집니다. (1회에 1~1000회 · 지급한 횟수는 회수할 수 없습니다)
   </p>
-  <div style="display:grid;grid-template-columns:1fr 110px 110px 100px;gap:8px;align-items:end;margin-bottom:8px;">
+  <div style="display:grid;grid-template-columns:1fr 120px 1fr 100px;gap:8px;align-items:end;margin-bottom:8px;">
     <div>
       <label style="font-size:10px;font-weight:700;color:#071952;display:block;margin-bottom:3px;">회원 이메일</label>
       <input id="mbEmail" type="email" placeholder="user@example.com" style="width:100%;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size:12px;">
     </div>
     <div>
-      <label style="font-size:10px;font-weight:700;color:#0B666A;display:block;margin-bottom:3px;">코디핏 추가</label>
-      <input id="mbCodifit" type="number" min="0" max="9999" value="0" style="width:100%;padding:7px 8px;border:1px solid #0B666A;border-radius:6px;font-size:14px;font-weight:800;text-align:center;color:#0B666A;">
+      <label style="font-size:10px;font-weight:700;color:#0B666A;display:block;margin-bottom:3px;">지급 횟수</label>
+      <input id="mbAmount" type="number" min="1" max="1000" value="0" style="width:100%;padding:7px 8px;border:1px solid #0B666A;border-radius:6px;font-size:14px;font-weight:800;text-align:center;color:#0B666A;">
     </div>
     <div>
-      <label style="font-size:10px;font-weight:700;color:#b41a6a;display:block;margin-bottom:3px;">트라이온 추가</label>
-      <input id="mbTryon" type="number" min="0" max="9999" value="0" style="width:100%;padding:7px 8px;border:1px solid #b41a6a;border-radius:6px;font-size:14px;font-weight:800;text-align:center;color:#b41a6a;">
+      <label style="font-size:10px;font-weight:700;color:#071952;display:block;margin-bottom:3px;">메모 (선택)</label>
+      <input id="mbNote" type="text" maxlength="100" placeholder="예: 체험단 지급" style="width:100%;padding:7px 10px;border:1px solid #ddd;border-radius:6px;font-size:12px;">
     </div>
     <button onclick="applyMemberBonus()" style="padding:8px 0;background:#071952;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;height:36px;">지급하기</button>
   </div>
-  <!-- 하위 호환 숨김 필드 -->
-  <input type="hidden" id="mbTotal" value="0">
   <div id="mbBonusResult" style="font-size:11px;color:#0B666A;min-height:16px;"></div>
+  <div id="crWarn" style="display:none;margin-top:6px;padding:8px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0c27b;color:#8a5a00;font-size:12px;">⚠ 통합 이용 횟수 저장소(<code>sm_credit_lots</code> · <code>sm_credit_meta</code>)가 없습니다. Supabase SQL Editor 에서 <code>sm_credits_setup.sql</code> 을 실행해야 회원 플랜이 적용됩니다.</div>
 </div>
 
 <!-- [2026-04-09 추가] 이달 사용량 현황 (서버 동기화 데이터) -->
@@ -305,7 +313,8 @@ body {
 <!-- 회원 목록 -->
 <div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">group</span>회원 목록</div><button class="rb" onclick="ldU()"><span class="mi">refresh</span>새로고침</button></div>
 <div class="tw"><div class="cb"><input id="qU" placeholder="이메일 검색..." oninput="fU()"><select id="sU" onchange="fU()"><option value="c_d">가입일 최신순</option><option value="c_a">가입일 오래된순</option><option value="l_d">최근로그인순</option><option value="e_a">이메일순</option></select></div>
-<table><thead><tr><th>이메일</th><th>닉네임</th><th>가입일</th><th>최근로그인</th><th>회원구분</th><th>성별</th><th>상태</th><th>코디핏 보너스</th><th>트라이온 보너스</th><th>런웨이 보너스</th><th>관리</th></tr></thead><tbody id="tU"></tbody></table>
+<!-- 2026-11-30 KST · TJ 지시 — 회원 플랜/남은 횟수 열. 머리글 11칸·내용 8칸으로 어긋나 있던 것을 8칸으로 맞춤 -->
+<table><thead><tr><th>이메일</th><th>가입일</th><th>최근로그인</th><th>회원 플랜</th><th title="무료 + 구매 (통합 이용 횟수)">남은 횟수</th><th>성별</th><th>상태</th><th>관리</th></tr></thead><tbody id="tU"></tbody></table>
 <div class="pager" id="pgU"><span></span><span><button onclick="pgU(-1)">◀</button> <span id="pgUt">1/1</span> <button onclick="pgU(1)">▶</button> <select id="ppU" onchange="fU()"><option>20</option><option>50</option><option>100</option></select>건</span></div>
 </div></div>
 
@@ -328,7 +337,7 @@ body {
 
 <!-- ═══ 결제현황 ═══ -->
 <div class="tp" id="p-pay">
-<div class="tab-desc"><div class="td-icon">💳</div><div><div class="td-title">결제현황</div><div class="td-text">유료 플랜 결제 내역을 확인합니다. 결제 금액, 플랜 종류, 결제 날짜를 조회할 수 있습니다.</div></div></div>
+<div class="tab-desc"><div class="td-icon">💳</div><div><div class="td-title">결제현황</div><div class="td-text">이용권(12회 · 33회) 결제 내역을 확인합니다. 결제 금액, 이용권 종류, 지급 횟수, 결제 날짜를 조회할 수 있습니다.</div></div></div>
 <div style="display:flex;justify-content:flex-end;margin:2px 0 10px;"><button class="rb" onclick="refreshPay()"><span class="mi">refresh</span>이 페이지 새로고침</button></div>
 <div class="row r4">
 <div class="kpi" id="kpTotal"><div class="kpi-l">총 매출</div><div class="kpi-v">₩0</div><div class="kpi-s">누적</div></div>
@@ -338,18 +347,18 @@ body {
 </div>
 <div class="row r2">
 <div class="chart-box"><h3>월별 매출</h3><div class="chart-wrap"><canvas id="chP2"></canvas></div></div>
-<div class="chart-box"><h3>요금제별 비율</h3><div class="chart-wrap"><canvas id="chP3"></canvas></div></div>
+<div class="chart-box"><h3>이용권별 결제 건수</h3><div class="chart-wrap"><canvas id="chP3"></canvas></div></div>
 </div>
 <div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">payments</span>결제 내역</div><button class="rb" onclick="ldP()"><span class="mi">refresh</span>새로고침</button></div>
-<div class="tw"><div class="cb"><input id="qP" placeholder="이메일 검색..." oninput="fP()"><select id="sP" onchange="fP()"><option value="d_d">결제일 최신순</option><option value="d_a">오래된순</option><option value="a_d">금액 높은순</option></select><select id="fPlan" onchange="fP()"><option value="">전체</option><option value="pointA">포인트A</option><option value="pointB">포인트B</option><option value="subA">구독A</option><option value="subB">구독B</option></select></div>
-<table><thead><tr><th>결제일</th><th>이용자</th><th>금액</th><th>포인트</th><th>요금제</th><th>상태</th></tr></thead><tbody id="tP"></tbody></table>
+<div class="tw"><div class="cb"><input id="qP" placeholder="이메일 검색..." oninput="fP()"><select id="sP" onchange="fP()"><option value="d_d">결제일 최신순</option><option value="d_a">오래된순</option><option value="a_d">금액 높은순</option></select><select id="fPlan" onchange="fP()"><option value="">전체</option><option value="pack12">12회 이용권</option><option value="pack33">33회 이용권</option></select></div><!-- 2026-11-30 KST · TJ 지시 — 이용권 기준 -->
+<table><thead><tr><th>결제일</th><th>이용자</th><th>금액</th><th>지급 횟수</th><th>이용권</th><th>상태</th></tr></thead><tbody id="tP"></tbody></table>
 <div class="pager" id="pgP"><span></span><span><button onclick="pgP2(-1)">◀</button> <span id="pgPt">1/1</span> <button onclick="pgP2(1)">▶</button> <select id="ppP" onchange="fP()"><option>20</option><option>50</option><option>100</option></select>건</span></div>
 </div></div>
 </div>
 
 <!-- ═══ AI 이미지 및 영상 (코디핏·트라이온·런웨이 통합) ═══ -->
 <div class="tp" id="p-aigen">
-<div class="tab-desc"><div class="td-icon">✨</div><div><div class="td-title">AI 이미지 및 영상</div><div class="td-text">코디핏 이미지 · 트라이온 이미지 · 런웨이 영상 생성 현황을 회원 아이디별 · 성별 · 구독플랜별 · 월별로 한번에 집계합니다. (서버 styling_logs 기준)</div></div></div>
+<div class="tab-desc"><div class="td-icon">✨</div><div><div class="td-title">AI 이미지 및 영상</div><div class="td-text">코디핏 이미지 · 트라이온 이미지 · 런웨이 영상 생성 현황을 회원 아이디별 · 성별 · 회원 플랜별 · 월별로 한번에 집계합니다. (서버 styling_logs 기준)</div></div></div>
 <div style="display:flex;justify-content:flex-end;margin:2px 0 10px;"><button class="rb" onclick="refreshAigen()"><span class="mi">refresh</span>이 페이지 새로고침</button></div>
 <div class="row r4">
 <div class="kpi g" id="kAgTotal"><div class="kpi-l">전체 생성</div><div class="kpi-v">0</div><div class="kpi-s">코디핏+트라이온+런웨이</div></div>
@@ -360,18 +369,18 @@ body {
 </div>
 <div class="row r2">
 <div class="chart-box"><h3>월별 생성 추이 (유형별)</h3><div class="chart-wrap"><canvas id="chAgMonth"></canvas></div></div>
-<div class="chart-box"><h3>구독플랜별 생성 비율</h3><div class="chart-wrap"><canvas id="chAgPlan"></canvas></div></div>
+<div class="chart-box"><h3>회원 플랜별 생성 비율</h3><div class="chart-wrap"><canvas id="chAgPlan"></canvas></div></div>
 </div>
 <div class="row r2">
 <div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">wc</span>성별별 집계</div></div>
 <table><thead><tr><th>성별</th><th>코디핏</th><th>트라이온</th><th>옷장코디</th><th>트라이온 풀</th><th>런웨이</th><th>합계</th></tr></thead><tbody id="tAgGender"></tbody></table></div>
-<div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">card_membership</span>구독플랜별 집계</div></div>
+<div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">card_membership</span>회원 플랜별 집계</div></div>
 <table><thead><tr><th>플랜</th><th>코디핏</th><th>트라이온</th><th>옷장코디</th><th>트라이온 풀</th><th>런웨이</th><th>합계</th></tr></thead><tbody id="tAgPlan"></tbody></table></div>
 </div>
 <div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">calendar_month</span>월별 집계</div><button class="rb" onclick="ldS()"><span class="mi">refresh</span>새로고침</button></div>
 <div class="tw"><table><thead><tr><th>월</th><th>코디핏</th><th>트라이온</th><th>옷장코디</th><th>트라이온 풀</th><th>런웨이</th><th>합계</th></tr></thead><tbody id="tAgMonth"></tbody></table></div></div>
 <div class="sec"><div class="sec-h"><div class="sec-t"><span class="mi">group</span>회원 아이디별 집계</div><button class="rb" onclick="ldS()"><span class="mi">refresh</span>새로고침</button></div>
-<div class="tw"><div class="cb"><input id="qAg" placeholder="이메일 검색..." oninput="renderAgUsers()"><select id="fGAg" onchange="renderAgUsers()"><option value="">성별 전체</option><option value="M">남</option><option value="F">여</option></select><select id="fPAg" onchange="renderAgUsers()"><option value="">플랜 전체</option><option value="FREE">FREE</option><option value="SILVER">SILVER</option><option value="GOLD">GOLD</option><option value="DIAMOND">DIAMOND</option></select></div>
+<div class="tw"><div class="cb"><input id="qAg" placeholder="이메일 검색..." oninput="renderAgUsers()"><select id="fGAg" onchange="renderAgUsers()"><option value="">성별 전체</option><option value="M">남</option><option value="F">여</option></select><select id="fPAg" onchange="renderAgUsers()"><option value="">플랜 전체</option></select><!-- 2026-11-30 KST · TJ 지시 — 옵션은 실제 기록에 있는 플랜으로 채움 (_agFillPlanFilter) --></div>
 <table><thead><tr><th>이메일</th><th>성별</th><th>플랜</th><th>코디핏</th><th>트라이온</th><th>옷장코디</th><th>트라이온 풀</th><th>런웨이</th><th>합계</th></tr></thead><tbody id="tAgUsers"></tbody></table></div></div>
 </div>
 
@@ -405,7 +414,8 @@ body {
     <div class="td-title">계정관리 <span class="master-only-badge">MASTER 전용</span></div>
     <div class="td-text">
       관리자 계정과 테스트 계정을 생성·관리합니다.<br>
-      ① <b>이미지 생성 보너스</b> 지급/수정/취소 &nbsp;② <b>테스트 계정</b> 개별 생성·삭제·보너스 지급 &nbsp;③ <b>서브 관리자</b> 생성·권한관리·삭제
+      ① <b>테스트 계정</b> 개별 생성·삭제·이용 횟수 지급 &nbsp;② <b>서브 관리자</b> 생성·권한관리·삭제 &nbsp;③ 옛 월별 보너스(통합 이용 횟수 미적용 시)<br>
+      회원에게 이용 횟수를 더 주려면 <b>회원현황 → 이용 횟수 지급</b>을 사용하세요.
     </div>
   </div>
 </div>
@@ -452,6 +462,10 @@ body {
   <div class="card-sec-sub">
     코디핏과 트라이 온 보너스 횟수를 <b>각각 별도로</b> 지급·수정·취소합니다.<br>
     <span style="color:#0B666A;font-weight:700;">※ 2026-04-21부터 두 기능이 완전 분리 관리됩니다.</span>
+  </div>
+  <!-- 2026-11-30 KST · TJ 지시 — 회원 플랜(통합 이용 횟수) 안내 -->
+  <div style="margin:-4px 0 12px;padding:9px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0c27b;color:#8a5a00;font-size:11.5px;line-height:1.6;">
+    ⚠ <b>회원 플랜(통합 이용 횟수)이 적용된 뒤에는 이 월별 보너스가 앱에 반영되지 않습니다.</b> 횟수를 더 주려면 <b>회원현황 → 이용 횟수 지급</b>을 사용하세요. (이 화면은 통합 이용 횟수 저장소가 없을 때만 쓰입니다)
   </div>
 
   <!-- 지급 폼 -->
@@ -503,6 +517,10 @@ body {
   <div class="card-sec-sub">
     특정 회원에게 아이템 등록 보너스 횟수를 지급·수정·취소합니다.<br>
     내옷장 카테고리별 아이템 등록 한도에 보너스로 추가됩니다.
+  </div>
+  <!-- 2026-11-30 KST · TJ 지시 — 회원 플랜 안내 -->
+  <div style="margin:-4px 0 12px;padding:9px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0c27b;color:#8a5a00;font-size:11.5px;line-height:1.6;">
+    ⚠ <b>회원 플랜이 적용된 뒤에는 아이템 한도가 이용권 등급(무료 100개 / 12회권 500개 / 33회권 무제한)으로 정해져, 이 보너스는 앱에 반영되지 않습니다.</b>
   </div>
 
   <div style="background:#f8faff;border:1px solid #e0e7ff;border-radius:9px;padding:14px;margin-bottom:12px;">
@@ -589,7 +607,7 @@ body {
     <span class="master-only-badge">MASTER 전용</span>
   </div>
   <div class="card-sec-sub">
-    테스트용 계정을 개별로 생성·삭제·보너스 지급합니다.<br>
+테스트용 계정을 개별로 생성·삭제하고 이용 횟수를 지급합니다.<br>
     생성된 계정은 <b>이메일 인증 없이</b> 즉시 Stylemonster 앱에 로그인 가능합니다.
   </div>
 
@@ -606,7 +624,7 @@ body {
         <input id="newTestPw" type="text" class="fi" placeholder="Test01!234" value="Test01!234">
       </div>
       <div>
-        <label class="fl" style="color:#0B666A;">초기 보너스</label>
+        <label class="fl" style="color:#0B666A;">초기 이용 횟수</label>
         <input id="newTestBonus" type="number" min="0" max="9999" value="30" class="fi" style="text-align:center;font-weight:700;">
       </div>
       <button class="btn-teal" onclick="createSingleTestAcct()" style="height:38px;">생성</button>
@@ -774,7 +792,7 @@ function fd(s){if(!s)return'-';var d=new Date(s);return d.getFullYear()+'.'+(d.g
 function fdt(s){if(!s)return'-';var d=new Date(s);return d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
 function fm(n){return'\u20A9'+Number(n||0).toLocaleString()}
 function kpi(id,v,s){var e=document.getElementById(id);if(!e)return;e.querySelector('.kpi-v').textContent=v;if(s)e.querySelector('.kpi-s').textContent=s}
-function pb(p){if(!p||p==='free')return'<span class="badge b-free">무료</span>';if(String(p).indexOf('point')>=0)return'<span class="badge b-pt">포인트</span>';if(String(p).indexOf('sub')>=0)return'<span class="badge b-sub">구독</span>';return'<span class="badge b-free">'+p+'</span>'}
+function pb(p){if(p==='pack12')return'<span class="badge b-pt">12회 이용권</span>';if(p==='pack33')return'<span class="badge b-sub">33회 이용권</span>';/* 2026-11-30 회원 플랜 */if(!p||p==='free')return'<span class="badge b-free">무료</span>';if(String(p).indexOf('point')>=0)return'<span class="badge b-pt">포인트</span>';if(String(p).indexOf('sub')>=0)return'<span class="badge b-sub">구독</span>';return'<span class="badge b-free">'+p+'</span>'}
 function gb(g){return g==='M'?'<span class="badge b-m">남</span>':g==='F'?'<span class="badge b-f">여</span>':'<span class="badge b-free">-</span>'}
 var CN={top:'상의',bottom:'하의',outer:'아우터',shoes:'신발',bag:'가방',acc:'악세서리'};
 function sortA(a,k,d){return a.slice().sort(function(x,y){var va=x[k]||'',vb=y[k]||'';if(typeof va==='number')return d==='a'?va-vb:vb-va;return d==='a'?String(va).localeCompare(String(vb)):String(vb).localeCompare(String(va))})}
@@ -1227,12 +1245,14 @@ async function createSingleTestAcct(){
       document.getElementById('newTestEmail').value='';
       // 보너스 지급
       if(bonus>0){
-        var r2=await authFetch(B+'/admin/member/set-bonus',{
+        // 2026-11-30 KST · TJ 지시 — 통합 이용 횟수로 지급 (옛 월별 보너스는 앱에 반영되지 않음)
+        var r2=await authFetch(B+'/admin/credits/grant',{
           method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({email:em,total_bonus:bonus})
+          body:JSON.stringify({email:em,amount:Math.min(1000,bonus),note:'테스트 계정 초기 지급'})
         });
         var d2=await r2.json();
-        if(d2.ok) res.textContent+=' · 보너스 +'+bonus+'회 지급';
+        if(r2.ok&&d2&&d2.ok!==false&&d2.enabled) res.textContent+=' · 이용 횟수 +'+Math.min(1000,bonus)+'회 지급';
+        else res.textContent+=' · ⚠ 이용 횟수 지급 실패('+((d2&&d2.error)||'저장소 미준비')+')';
       }
       ldTestAccts();
     } else {
@@ -1269,8 +1289,9 @@ async function ldTestAccts(){
         +'<div class="tacct-email">'+email+'</div>'
         +'<div class="tacct-status">'+stBadge+'</div>'
         +'<div class="tacct-actions">'
-        +'<button class="rb" onclick="quickBonus(\"'+email+'\")" title="보너스 지급"><span class="mi">card_giftcard</span>보너스</button>'
-        +'<button class="btn-del2" onclick="delTestAcct(\"'+email+'\")">삭제</button>'
+        // 2026-11-30 KST · TJ 지시 — onclick 안의 큰따옴표가 속성을 끊어 버튼이 동작하지 않던 오류 수정 (data-email 사용)
+        +'<button class="rb" data-email="'+email+'" onclick="quickBonus(this.dataset.email)" title="이용 횟수 지급"><span class="mi">card_giftcard</span>횟수지급</button>'
+        +'<button class="btn-del2" data-email="'+email+'" onclick="delTestAcct(this.dataset.email)">삭제</button>'
         +'</div>'
         +'</div>';
     });
@@ -1777,68 +1798,56 @@ async function ldUsageSummary(){
   }
 }
 
-// ═══ 회원 보너스 지급 ═══
+// ═══ 이용 횟수 지급 (통합 이용 횟수) ═══ 2026-11-30 KST · TJ 지시 — 옛 코디핏/트라이온 월별 보너스 지급 대체
+var _creditMap={}, _creditOn=false;
+async function ldCredits(){
+  if(!isMaster()) return;
+  try{
+    var r=await fetch(B+'/admin/credits/summary',{headers:{'X-Admin-Key':K()}});   // plain fetch: 403 이어도 로그아웃 유도 없음
+    if(!r.ok) return;
+    var d=await r.json(); if(!d||!d.ok) return;
+    _creditOn=!!d.enabled; _creditMap={};
+    (d.list||[]).forEach(function(x){ _creditMap[(x.email||'').toLowerCase()]=x; });
+    var w=document.getElementById('crWarn'); if(w) w.style.display=_creditOn?'none':'block';
+    renderU(); drawUserCharts();
+  }catch(_){}
+}
 async function applyMemberBonus(){
   var em=document.getElementById('mbEmail').value.trim().toLowerCase();
-  // ─── 2026-04-21: 코디핏/트라이온 분리 지급 ───
-  var coEl=document.getElementById('mbCodifit');
-  var trEl=document.getElementById('mbTryon');
-  var co=parseInt(coEl?coEl.value:0)||0;
-  var tr=parseInt(trEl?trEl.value:0)||0;
+  var amt=parseInt(document.getElementById('mbAmount').value)||0;
+  var note=(document.getElementById('mbNote').value||'').trim();
   var res=document.getElementById('mbBonusResult');
   if(!em){res.style.color='#e53e3e';res.textContent='이메일을 입력해주세요';return;}
-  if(co<=0 && tr<=0){res.style.color='#e53e3e';res.textContent='코디핏 또는 트라이온 횟수를 1 이상 입력하세요';return;}
-  if(co<0||tr<0||co>9999||tr>9999){res.style.color='#e53e3e';res.textContent='0~9999 범위로 입력하세요';return;}
+  if(amt<1||amt>1000){res.style.color='#e53e3e';res.textContent='지급 횟수를 1~1000 사이로 입력하세요';return;}
+  if(!confirm(em+' 에게 이용 횟수 '+amt+'회를 지급할까요?\n(지급한 횟수는 회수할 수 없습니다)'))return;
   res.style.color='#666';res.textContent='처리 중...';
   try{
-    var payload={email:em};
-    if(co>0) payload.codifit_bonus=co;
-    if(tr>0) payload.tryon_bonus=tr;
-    // 하위 호환 필드
-    payload.total_bonus=co+tr;
-    var r=await authFetch(B+'/admin/member/set-bonus',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
+    var r=await authFetch(B+'/admin/credits/grant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,amount:amt,note:note||'관리자 지급'})});
     var d=await r.json();
-    if(d.ok){
+    if(r.ok&&d&&d.ok!==false&&d.enabled){
       res.style.color='#0B666A';
-      var parts=[];
-      if(co>0) parts.push('코디핏 +'+co+'회');
-      if(tr>0) parts.push('트라이온 +'+tr+'회');
-      res.textContent='✅ '+em+' — '+parts.join(' / ')+' 지급완료';
-      // 캐시 업데이트 (기존값과 병합 — 양 기능 독립 처리)
-      var prev=_memberBonusCache[em]||{co:0,tr:0};
-      _memberBonusCache[em]={
-        co: co>0?co:(prev.co||0),
-        tr: tr>0?tr:(prev.tr||0)
-      };
-      document.getElementById('mbEmail').value='';
-      if(coEl) coEl.value='0';
-      if(trEl) trEl.value='0';
-      renderU();
-    } else {
-      res.style.color='#e53e3e';res.textContent='❌ '+(d.error||'실패');
+      res.textContent='✅ '+em+' — '+amt+'회 지급 완료 · 현재 남은 횟수 '+(d.unlimited?'무제한':d.balance+'회 (무료 '+d.free+' · 구매 '+d.paid+')');
+      document.getElementById('mbEmail').value='';document.getElementById('mbAmount').value='0';document.getElementById('mbNote').value='';
+      ldCredits();
+    }else{
+      res.style.color='#e53e3e';res.textContent='❌ '+((d&&d.error)||(d&&d.enabled===false?'통합 이용 횟수 저장소가 준비되지 않았습니다 (sm_credits_setup.sql 실행 필요)':'지급 실패'));
     }
   }catch(e){res.style.color='#e53e3e';res.textContent='❌ '+e.message;}
 }
 
-// ═══ 회원 목록에서 빠른 보너스 지급 모달 ═══
+// ═══ 회원 목록 · 테스트 계정에서 '횟수지급' → 지급 폼으로 이동 ═══
 function quickBonus(email){
-  // ─── 2026-04-21: 섹션으로 스크롤 + 이메일 채우기 + 코디핏/트라이온 필드 초기화 ───
+  // 지급 폼은 회원현황 탭에 있음 → 다른 탭(계정관리)에서 눌러도 보이도록 탭 전환
+  var tabBtn=null;document.querySelectorAll('.tab').forEach(function(b){if((b.getAttribute('onclick')||'').indexOf("'users'")>=0)tabBtn=b;});
+  if(tabBtn&&!document.getElementById('p-users').classList.contains('on'))stab(tabBtn,'users');
   var s=document.getElementById('secMemberBonus');
   if(s){s.scrollIntoView({behavior:'smooth',block:'start'});}
   setTimeout(function(){
     var inp=document.getElementById('mbEmail');
-    if(inp){inp.value=email;inp.focus();}
-    // 기존 입력값 초기화 (이전 회원 흔적 제거)
-    var coEl=document.getElementById('mbCodifit');
-    var trEl=document.getElementById('mbTryon');
-    if(coEl) coEl.value='0';
-    if(trEl) trEl.value='0';
-    // 안내 메시지
+    if(inp){inp.value=email;}
+    var am=document.getElementById('mbAmount'); if(am){am.value='0';am.focus();}
     var res=document.getElementById('mbBonusResult');
-    if(res){res.style.color='#666';res.textContent='코디핏 또는 트라이온 횟수를 입력하고 지급하기를 누르세요';}
+    if(res){res.style.color='#666';res.textContent='지급 횟수를 입력하고 지급하기를 누르세요';}
   },300);
 }
 
@@ -1860,7 +1869,9 @@ function ldAll(){
 function drawUserCharts(){var mo={};aU.forEach(function(u){var k=monthKey(u.created_at);mo[k]=(mo[k]||0)+1});var ks=Object.keys(mo).sort().slice(-6);mkChart('chUserMonth','bar',ks,[{label:'가입',data:ks.map(function(k){return mo[k]}),backgroundColor:'#35A29F'}]);mkChart('chU2','bar',ks,[{label:'가입',data:ks.map(function(k){return mo[k]}),backgroundColor:'#35A29F'}]);
 var gm=0,gf=0,pFree=0,pPt=0,pSub=0;aU.forEach(function(u){var md=u.user_metadata||{};if(md.gender==='M')gm++;else if(md.gender==='F')gf++;var p=md.plan||'free';if(String(p).indexOf('sub')>=0)pSub++;else if(String(p).indexOf('point')>=0)pPt++;else pFree++});
 mkChart('chGender','doughnut',['남성','여성','미설정'],[{data:[gm,gf,aU.length-gm-gf],backgroundColor:['#1a5fb4','#b41a6a','#ccc']}]);
-mkChart('chPlan','doughnut',['무료','포인트','구독'],[{data:[pFree,pPt,pSub],backgroundColor:['#999','#0B666A','#1a5fb4']}]);
+// 2026-11-30 KST · TJ 지시 — 회원 플랜 기준(무료/12회권/33회권). 통합 이용 횟수 저장소가 없으면 예전 구분 그대로.
+if(_creditOn){var t0=0,t12=0,t33=0;aU.forEach(function(u){var c=_creditMap[(u.email||'').toLowerCase()];var t=c?c.itemTier:'free';if(t==='pack33')t33++;else if(t==='pack12')t12++;else t0++;});mkChart('chPlan','doughnut',['무료','12회 이용권','33회 이용권'],[{data:[t0,t12,t33],backgroundColor:['#999','#0B666A','#1a5fb4']}]);}
+else mkChart('chPlan','doughnut',['무료','포인트','구독'],[{data:[pFree,pPt,pSub],backgroundColor:['#999','#0B666A','#1a5fb4']}]);
 mkChart('chU3','doughnut',['남성','여성','미설정'],[{data:[gm,gf,aU.length-gm-gf],backgroundColor:['#1a5fb4','#b41a6a','#ccc']}])}
 function fU(){pgState.U=1;renderU()}
 function renderU(){
@@ -1874,17 +1885,22 @@ function renderU(){
   pg.data.forEach(function(u){
     var md=u.user_metadata||{};
     var ee=encodeURIComponent(u.email||'');
-    var bonusInfo=_memberBonusCache[u.email]||{cl:0,co:0};
-    var bonusTxt=bonusInfo.tb?'<span style="font-size:11px;font-weight:800;color:#0B666A">+'+bonusInfo.tb+'회</span>':'<span style="color:#ccc;font-size:10px">없음</span>';
+    // 2026-11-30 KST · TJ 지시 — 회원 플랜 · 남은 이용 횟수 (GET /admin/credits/summary)
+    var cr=_creditMap[(u.email||'').toLowerCase()];
+    var planTd=cr?pb(cr.itemTier):(_creditOn?'<span class="badge b-free">무료</span>':pb(md.plan));
+    var balTd=!_creditOn?'<span style="color:#ccc;font-size:10px">—</span>'
+      :!cr?'<span style="color:#aaa;font-size:10px" title="회원 플랜 적용 후 앱에 접속한 적이 없습니다">미접속</span>'
+      :cr.unlimited?'<b style="color:#0B666A">무제한</b>'
+      :'<b style="font-size:13px;color:#071952">'+cr.balance+'</b><span style="font-size:10px;color:#888">회 (무료 '+cr.free+' · 구매 '+cr.paid+')</span>';
     var bonusBtn=isMaster()?'<button class="ab" onclick="quickBonus(\''+( u.email||'')+'\')">횟수지급</button>':'';
     h+='<tr>'
       +'<td style="font-weight:600;color:#071952">'+(u.email||'')+'</td>'
       +'<td>'+fd(u.created_at)+'</td>'
       +'<td>'+fd(u.last_sign_in_at)+'</td>'
-      +'<td>'+pb(md.plan)+'</td>'
+      +'<td>'+planTd+'</td>'
+      +'<td>'+balTd+'</td>'
       +'<td>'+gb(md.gender)+'</td>'
       +'<td>'+(u.email_confirmed_at?'<span class="badge b-ok">인증</span>':'<span class="badge b-w">미인증</span>')+'</td>'
-      +'<td>'+bonusTxt+'</td>'
       +'<td>'+bonusBtn+'<button class="ab del" onclick="delU(\''+u.id+'\',\''+(u.email||'')+'\')">삭제</button></td>'
       +'</tr>';
   });
@@ -1893,7 +1909,7 @@ function renderU(){
 function pgU(d){pgState.U+=d;renderU()}
 // ─── ldU: 회원 목록 로드 (2026-04-21: 10컬럼 대응) ───
 async function ldU(){
-  document.getElementById('tU').innerHTML='<tr><td colspan="10" class="ld"><span class="sp"></span></td></tr>';
+  document.getElementById('tU').innerHTML='<tr><td colspan="8" class="ld"><span class="sp"></span></td></tr>';
   try{
     var r=await authFetch(B+'/admin/users');
     if(!r.ok)throw 0;
@@ -1907,8 +1923,9 @@ async function ldU(){
     kpi('kToday',td);
     fU();
     drawUserCharts();
+    ldCredits();   // 2026-11-30 KST · TJ 지시 — 회원 플랜 · 남은 횟수 반영
   }catch(e){
-    document.getElementById('tU').innerHTML='<tr><td colspan="10" class="empty"><a href="https://supabase.com/dashboard/project/drgsayvlpzcacurcczjq/auth/users" target="_blank">Supabase</a></td></tr>';
+    document.getElementById('tU').innerHTML='<tr><td colspan="8" class="empty"><a href="https://supabase.com/dashboard/project/drgsayvlpzcacurcczjq/auth/users" target="_blank">Supabase</a></td></tr>';
   }
 }
 async function delU(id,em){if(!confirm('"'+em+'" 삭제?'))return;try{await authFetch(B+'/admin/users/'+id,{method:'DELETE'});toast(em+' 삭제');ldU()}catch(e){toast('실패',true)}}
@@ -1970,11 +1987,11 @@ async function ldH(){try{var r=await authFetch(B+'/health');var j=await r.json()
 // Payments
 async function ldP(){document.getElementById('tP').innerHTML='<tr><td colspan="6" class="ld"><span class="sp"></span></td></tr>';try{var r=await authFetch(B+'/admin/payments');if(!r.ok)throw 0;aP=(await r.json()).payments||[];var tot=0,tm=0,tw=0,tt=0;aP.forEach(function(p){if(p.status!=='completed')return;tot+=p.amount||0;if(isThisMonth(p.created_at))tm+=p.amount||0;if(isThisWeek(p.created_at))tw+=p.amount||0;if(isToday(p.created_at))tt+=p.amount||0});kpi('kRevenue',fm(tot));kpi('kPayCnt',aP.length);kpi('kpTotal',fm(tot));kpi('kpMonth',fm(tm));kpi('kpWeek',fm(tw));kpi('kpToday',fm(tt));fP();drawPayCharts()}catch(e){document.getElementById('tP').innerHTML='<tr><td colspan="6" class="empty">데이터 없음</td></tr>'}}
 function drawPayCharts(){var mo={},plans={};aP.forEach(function(p){if(p.status!=='completed')return;var k=monthKey(p.created_at);mo[k]=(mo[k]||0)+(p.amount||0);plans[p.plan_id]=(plans[p.plan_id]||0)+1});var ks=Object.keys(mo).sort().slice(-6);mkChart('chRevMonth','bar',ks,[{label:'매출',data:ks.map(function(k){return mo[k]}),backgroundColor:'#071952'}]);mkChart('chP2','bar',ks,[{label:'매출',data:ks.map(function(k){return mo[k]}),backgroundColor:'#071952'}]);
-var pk=Object.keys(plans);mkChart('chP3','doughnut',pk,[{data:pk.map(function(k){return plans[k]}),backgroundColor:['#0B666A','#35A29F','#1a5fb4','#6a1fb4']}])}
+var pk=Object.keys(plans);var _pkN={pack12:'12회 이용권',pack33:'33회 이용권'};mkChart('chP3','doughnut',pk.map(function(k){return _pkN[k]||k}),[{data:pk.map(function(k){return plans[k]}),backgroundColor:['#0B666A','#35A29F','#1a5fb4','#6a1fb4']}])}
 function fP(){pgState.P=1;renderP()}
 function renderP(){var q=document.getElementById('qP').value.toLowerCase(),s=document.getElementById('sP').value,pl=document.getElementById('fPlan').value,pp=parseInt(document.getElementById('ppP').value),l=aP;if(q)l=l.filter(function(x){return(x.email||'').toLowerCase().indexOf(q)>=0});if(pl)l=l.filter(function(x){return x.plan_id===pl});var sk=s.split('_')[0]==='d'?'created_at':'amount';l=sortA(l,sk,s.split('_')[1]);var pg=paginate(l,pgState.P,pp);document.getElementById('pgPt').textContent=pg.page+'/'+pg.total;
 if(!pg.data.length){document.getElementById('tP').innerHTML='<tr><td colspan="6" class="empty">결제 내역 없음</td></tr>';return}
-var h='';pg.data.forEach(function(x){h+='<tr><td>'+fdt(x.created_at)+'</td><td style="font-weight:600;color:#071952">'+x.email+'</td><td style="font-weight:700">'+fm(x.amount)+'</td><td>'+Number(x.points_granted||0).toLocaleString()+'P</td><td>'+pb(x.plan_id)+'</td><td>'+(x.status==='completed'?'<span class="badge b-ok">완료</span>':'<span class="badge b-err">'+x.status+'</span>')+'</td></tr>'});document.getElementById('tP').innerHTML=h}
+var h='';pg.data.forEach(function(x){h+='<tr><td>'+fdt(x.created_at)+'</td><td style="font-weight:600;color:#071952">'+x.email+'</td><td style="font-weight:700">'+fm(x.amount)+'</td><td>'+((x.plan_id==='pack12'||x.plan_id==='pack33')?Number(x.points_granted||0).toLocaleString()+'회':Number(x.points_granted||0).toLocaleString()+'P')+'</td><td>'+pb(x.plan_id)+'</td><td>'+(x.status==='completed'?'<span class="badge b-ok">완료</span>':'<span class="badge b-err">'+x.status+'</span>')+'</td></tr>'});document.getElementById('tP').innerHTML=h}
 function pgP2(d){pgState.P+=d;renderP()}
 // Styling
 // ─── 2026-06-30 KST · TJ 지시 ─── AI 이미지 및 영상 통합 집계 (styling_logs) ───
@@ -1985,7 +2002,10 @@ var AG={byUser:{},byMonth:{},byGender:{},byPlan:{},total:{codifit:0,tryon:0,aicl
 function _agZ(){return {codifit:0,tryon:0,aicloset:0,runway:0};}
 function _agSum(v){return (v.codifit||0)+(v.tryon||0)+(v.aicloset||0)+(v.runway||0);}
 function _agType(x){var t=(x.type||'').toLowerCase();if(t==='closet'||t==='codifit')return 'codifit';if(t==='tryon')return 'tryon';if(t==='aicloset')return 'aicloset';if(t==='runway')return 'runway';return null;}
-function _agPlan(p){p=(p||'').toString().toUpperCase().trim();if(['FREE','SILVER','GOLD','DIAMOND'].indexOf(p)>=0)return p;return p||'FREE';}
+function _agPlan(p){p=(p||'').toString().toUpperCase().trim();if(p==='PACK12')return '12회 이용권';if(p==='PACK33')return '33회 이용권';/* 2026-11-30 회원 플랜 */if(['FREE','SILVER','GOLD','DIAMOND'].indexOf(p)>=0)return p;return p||'FREE';}
+// 2026-11-30 KST · TJ 지시 — 플랜 필터를 실제 기록에 있는 값으로 구성 (옛 구독플랜 기록도 그대로 조회 가능)
+function _agPlanOrder(){var order=['FREE','12회 이용권','33회 이용권','SILVER','GOLD','DIAMOND'];return order.filter(function(p){return AG.byPlan[p];}).concat(Object.keys(AG.byPlan).filter(function(p){return order.indexOf(p)<0;}));}
+function _agFillPlanFilter(){var sel=document.getElementById('fPAg');if(!sel)return;var cur=sel.value;sel.innerHTML='<option value="">플랜 전체</option>'+_agPlanOrder().map(function(p){return '<option value="'+p+'">'+p+'</option>';}).join('');sel.value=cur;if(sel.value!==cur)sel.value='';}
 function _aggAiGen(){
   var byUser={},byMonth={},byGender={M:_agZ(),F:_agZ(),'기타':_agZ()},byPlan={},total=_agZ(),monthNow=_agZ();
   var nowKey=(new Date()).toISOString().slice(0,7);
@@ -2034,8 +2054,7 @@ function renderAgGender(){
 }
 function renderAgPlan(){
   var tb=document.getElementById('tAgPlan');if(!tb)return;
-  var order=['FREE','SILVER','GOLD','DIAMOND'];
-  var keys=order.filter(function(p){return AG.byPlan[p];}).concat(Object.keys(AG.byPlan).filter(function(p){return order.indexOf(p)<0;}));
+  var keys=_agPlanOrder();
   if(!keys.length){tb.innerHTML='<tr><td colspan="7" class="empty">데이터 없음</td></tr>';return;}
   tb.innerHTML=keys.map(function(p){return _agLine(p,AG.byPlan[p]);}).join('');
 }
@@ -2047,8 +2066,8 @@ function drawAgCharts(){
     {label:'옷장코디',data:keys.map(function(k){return AG.byMonth[k].aicloset||0;}),backgroundColor:'#6a1fb4'},
     {label:'런웨이',data:keys.map(function(k){return AG.byMonth[k].runway;}),backgroundColor:'#1a5fb4'}
   ],{scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}});
-  var porder=['FREE','SILVER','GOLD','DIAMOND'].filter(function(p){return AG.byPlan[p];});
-  mkChart('chAgPlan','doughnut',porder,[{data:porder.map(function(p){var v=AG.byPlan[p];return _agSum(v);}),backgroundColor:['#8894a8','#35A29F','#c17b00','#6a1fb4']}]);
+  var porder=_agPlanOrder();
+  mkChart('chAgPlan','doughnut',porder,[{data:porder.map(function(p){var v=AG.byPlan[p];return _agSum(v);}),backgroundColor:['#8894a8','#35A29F','#1a5fb4','#c17b00','#6a1fb4','#b41a6a','#071952']}]);
 }
 async function ldS(){
   ['tAgUsers','tAgMonth','tAgGender','tAgPlan'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML='<tr><td colspan="9" class="ld"><span class="sp"></span>불러오는 중...</td></tr>';});
@@ -2056,6 +2075,7 @@ async function ldS(){
     var r=await authFetch(B+'/admin/styling-logs');if(!r.ok)throw 0;
     aS=(await r.json()).logs||[];
     _aggAiGen();
+    _agFillPlanFilter();
     renderAgUsers();renderAgMonth();renderAgGender();renderAgPlan();drawAgCharts();
     var mn=AG.monthNow;
     kpi('kGenCodifit',mn.codifit);kpi('kGenTryon',mn.tryon+(mn.aicloset||0),'페이지 '+mn.tryon+' + 옷장코디 '+(mn.aicloset||0));kpi('kGenAicloset',mn.aicloset||0);kpi('kRunwayGen',mn.runway);kpi('kGenTotal',_agSum(mn));
