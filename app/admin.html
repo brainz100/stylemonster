@@ -14,6 +14,7 @@
               (목록 머리글 11칸·내용 8칸으로 어긋나 있던 것도 8칸으로 맞춤)
   · 회원현황 '이달 사용량' 표: 회원별 코디핏 · 트라이온 · AI옷장 각각 '최근 N회 / 합계 N회' + 최근 접속시간 (14칸 → 5칸)
   · 같은 표에 Total(세 기능 이달 합계) · 옷장 아이템(전체 · 카테고리별, 회원 계정 정보 item_stats) 열 추가 + 카테고리별 전체 합계 줄
+  · (재수정) 머리글 2줄 구성 — 코디핏·트라이온·AI옷장: 최신/누계 · 생성 Total: 누계/잔여/합계 · 옷장 아이템: 아이템 등록수. 회원 줄은 숫자만.
   · 결제현황: 이용권(12회/33회) 필터 · 지급 횟수 표시
   · AI 이미지 및 영상: '구독플랜' 표기 → '회원 플랜', 플랜 필터를 실제 데이터로 구성
   · 계정관리: 옛 월별 보너스(코디핏/트라이온·아이템)는 통합 이용 횟수 적용 중 앱에 반영되지 않는다는 안내 추가,
@@ -308,10 +309,23 @@ body {
   <div id="usageItemCats" style="font-size:12px;color:#555;margin:0 2px 10px;line-height:1.7;"></div>
   <div class="tw">
     <div id="usageColWarn" style="display:none;margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0c27b;color:#8a5a00;font-size:12px;">⚠ Supabase <code>user_usage</code> 에 <code>aicloset_count</code> 컬럼이 없어 옷장코디가 0 으로 표시됩니다. SQL Editor 에서 <code>sm_usage_setup.sql</code> 을 실행하세요.</div>
-<!-- ─── 2026-11-30 KST · TJ 지시 ─── 회원별 표 단순화: 코디핏 · 트라이온 · AI옷장 각각 '최근 N회 / 합계 N회' + 최근 접속시간
-     최근 = 마지막으로 이용한 날의 횟수 · 합계 = 이달 합계 · 트라이온 = 트라이온 페이지 단독(AI옷장 제외) -->
-<table><thead><tr><th>이메일</th><th style="text-align:center;color:#0B666A" title="최근 = 마지막 이용일 · 합계 = 이달">코디핏</th><th style="text-align:center;color:#b41a6a" title="트라이온 페이지에서 만든 이미지 (AI옷장 제외)">트라이온</th><th style="text-align:center;color:#6a1fb4" title="AI옷장 옷장코디">AI옷장</th><th style="text-align:center" title="코디핏 + 트라이온 + AI옷장 이달 합계">Total</th><!-- 2026-11-30 KST · TJ 지시 — 3개 합계 --><th title="회원이 앱에서 보고한 현재 옷장 아이템 수 (전체 · 카테고리별)">옷장 아이템</th><!-- 2026-11-30 KST · TJ 지시 — 회원별 옷장 아이템 --><th>최근 접속시간</th></tr></thead>
-    <tbody id="tUsageSummary"><tr><td colspan="7" class="ld"><span class="sp"></span>불러오는 중...</td></tr></tbody></table>
+<!-- ─── 2026-11-30 KST · TJ 지시(재수정) ─── 설명 글자는 머리글에만, 회원 줄에는 숫자만
+     1줄: 코디핏 · 트라이온 · AI옷장 · 생성 Total · 옷장 아이템 · 최근 접속시간
+     2줄: 생성 3종 = 최신 / 누계 · 생성 Total = 누계 / 잔여 / 합계 · 옷장 아이템 = 아이템 등록수
+     최신 = 마지막 이용일 횟수 · 누계 = 이달 생성 수 · 잔여 = 남은 이용 횟수(회원 플랜) · 합계 = 누계 + 잔여 -->
+<style>
+#tblUsage th{text-align:center;white-space:nowrap}
+#tblUsage thead tr:first-child th{border-bottom:1px solid #e2e4ea;font-weight:800;color:#071952}
+#tblUsage thead tr:first-child th:first-child,#tblUsage thead tr:first-child th:last-child{text-align:left;vertical-align:middle}
+#tblUsage thead tr.sub th{font-size:10.5px;font-weight:600;color:#888;padding-top:5px;padding-bottom:5px}
+#tblUsage td.n{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tblUsage .gl{border-left:1px solid #e9ebf0}
+</style>
+<table id="tblUsage"><thead>
+<tr><th rowspan="2">이메일</th><th colspan="2" class="gl" style="color:#0B666A">코디핏</th><th colspan="2" class="gl" style="color:#b41a6a" title="트라이온 페이지에서 만든 이미지 (AI옷장 제외)">트라이온</th><th colspan="2" class="gl" style="color:#6a1fb4">AI옷장</th><th colspan="3" class="gl" title="누계 = 세 기능 이달 생성 수 · 잔여 = 남은 이용 횟수 · 합계 = 누계 + 잔여">생성 Total</th><th class="gl">옷장 아이템</th><th rowspan="2" class="gl">최근 접속시간</th></tr>
+<tr class="sub"><th class="gl" title="마지막 이용일 횟수">최신</th><th title="이달 생성 수">누계</th><th class="gl">최신</th><th>누계</th><th class="gl">최신</th><th>누계</th><th class="gl">누계</th><th title="남은 이용 횟수 (무료 + 구매)">잔여</th><th title="누계 + 잔여">합계</th><th class="gl">아이템 등록수</th></tr>
+</thead>
+    <tbody id="tUsageSummary"><tr><td colspan="12" class="ld"><span class="sp"></span>불러오는 중...</td></tr></tbody></table>
   </div>
 </div>
 
@@ -1742,7 +1756,7 @@ function _renderItemTotals(){
 async function ldUsageSummary(){
   var tbody=document.getElementById('tUsageSummary');
   if(!tbody) return;
-  tbody.innerHTML='<tr><td colspan="7" class="ld"><span class="sp"></span>불러오는 중...</td></tr>';
+  tbody.innerHTML='<tr><td colspan="12" class="ld"><span class="sp"></span>불러오는 중...</td></tr>';
   try{
     var r=await authFetch(B+'/admin/usage/summary');
     if(!r.ok) throw new Error('status '+r.status);
@@ -1788,15 +1802,12 @@ async function ldUsageSummary(){
     }catch(_){}
 
     if(!list.length){
-      tbody.innerHTML='<tr><td colspan="7" class="empty">이달 사용 기록이 없습니다</td></tr>';
+      tbody.innerHTML='<tr><td colspan="12" class="empty">이달 사용 기록이 없습니다</td></tr>';
       return;
     }
-    // ─── 2026-11-30 KST · TJ 지시 ─── '최근 N회 / 합계 N회' + 최근 접속시간
+    // ─── 2026-11-30 KST · TJ 지시(재수정) ─── 회원 줄에는 숫자만 (설명은 머리글 2줄에)
     //   최근 접속시간 = 앱 접속 기록(회원 플랜 last_seen) · 로그인 · 마지막 이용 중 가장 늦은 시각
-    function _uc(recent,total,color){
-      return '<td style="text-align:center;white-space:nowrap"><span style="color:#888;font-size:11px">최근</span> <b style="color:'+color+'">'+recent+'</b><span style="color:#888;font-size:11px">회</span>'
-        +' <span style="color:#ccc">/</span> <span style="color:#888;font-size:11px">합계</span> <b style="color:'+color+'">'+total+'</b><span style="color:#888;font-size:11px">회</span></td>';
-    }
+    function _n(v,color,bold,gl){return '<td class="n'+(gl?' gl':'')+'" style="'+(color?'color:'+color+';':'')+(bold?'font-weight:700;':'')+'">'+v+'</td>';}
     function _lastSeen(em,x){
       var c=(typeof _creditMap!=='undefined'&&_creditMap[em])||{}, u=userMap[em]||{}, best=0;
       [c.lastSeenAt,u.last_sign_in_at,x.updated_at].forEach(function(v){ if(!v)return; var t=new Date(v).getTime(); if(!isNaN(t)&&t>best)best=t; });
@@ -1811,19 +1822,26 @@ async function ldUsageSummary(){
       var acM=parseInt(x.aicloset_count||0), acD=parseInt(x.day_aicloset_count||0);
       var trM=(x.tryon_page_count!=null)?parseInt(x.tryon_page_count||0):Math.max(0,parseInt(x.tryon_count||0)-acM);
       var trD=Math.max(0,parseInt(x.day_tryon_count||0)-acD);
+      var coM=parseInt(x.closet_count||0), coD=parseInt(x.day_closet_count||0);
+      var used=coM+trM+acM;                                   // 누계 = 세 기능 이달 생성 수
+      var cr=(typeof _creditMap!=='undefined'&&_creditMap[em])||null;
+      var remTxt=!cr?'-':(cr.unlimited?'∞':(parseInt(cr.balance||0)));   // 잔여 = 남은 이용 횟수 (회원 플랜 기록이 없으면 -)
+      var sumTxt=!cr?used:(cr.unlimited?'∞':used+parseInt(cr.balance||0));   // 합계 = 누계 + 잔여
+      var it=_itemStats((userMap[em]||{}).user_metadata);
+      var itTip=it?_itemCatText(it.c):'';
       h+='<tr>'
         +'<td style="font-weight:600;color:#071952">'+(x.email||'')+'</td>'
-        +_uc(parseInt(x.day_closet_count||0),parseInt(x.closet_count||0),'#0B666A')
-        +_uc(trD,trM,'#b41a6a')
-        +_uc(acD,acM,'#6a1fb4')
-        +'<td style="text-align:center;white-space:nowrap"><b style="font-size:14px;color:#071952">'+(parseInt(x.closet_count||0)+trM+acM)+'</b><span style="color:#888;font-size:11px">회</span></td>'   // 2026-11-30 KST · TJ 지시 — Total = 세 기능 이달 합계
-        +'<td>'+_itemCell((userMap[em]||{}).user_metadata)+'</td>'   // 2026-11-30 KST · TJ 지시 — 옷장 아이템(전체 · 카테고리별)
-        +'<td style="white-space:nowrap;color:#555">'+_lastSeen(em,x)+'</td>'
+        +_n(coD,'#0B666A',false,true)+_n(coM,'#0B666A',true)
+        +_n(trD,'#b41a6a',false,true)+_n(trM,'#b41a6a',true)
+        +_n(acD,'#6a1fb4',false,true)+_n(acM,'#6a1fb4',true)
+        +_n(used,'#071952',true,true)+_n(remTxt,'#555',false)+_n(sumTxt,'#071952',true)
+        +'<td class="n gl" style="color:#1a5fb4;font-weight:700"'+(itTip?' title="'+itTip+'"':'')+'>'+(it?it.t:'-')+'</td>'
+        +'<td class="gl" style="white-space:nowrap;color:#555">'+_lastSeen(em,x)+'</td>'
         +'</tr>';
     });
     tbody.innerHTML=h;
   }catch(e){
-    tbody.innerHTML='<tr><td colspan="7" class="empty">사용량 조회 실패: '+String(e.message||e)+'</td></tr>';
+    tbody.innerHTML='<tr><td colspan="12" class="empty">사용량 조회 실패: '+String(e.message||e)+'</td></tr>';
   }
 }
 
