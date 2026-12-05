@@ -2670,12 +2670,12 @@ html:not(.cb-runway-on) .cb-nav .cb-nav-tab[href="runway.html"]{
         <div class="body-sep"></div>
         <div class="body-cell">
           <div class="body-cell-label">키</div>
-          <div class="body-cell-value" id="bodyHeight">175</div>
+          <div class="body-cell-value" id="bodyHeight">—</div><!-- 2026-12-06 KST · TJ 지시 — 입력 전에는 가짜 기본값(175) 대신 — -->
         </div>
         <div class="body-sep"></div>
         <div class="body-cell">
           <div class="body-cell-label">몸무게</div>
-          <div class="body-cell-value" id="bodyWeight">70</div>
+          <div class="body-cell-value" id="bodyWeight">—</div>
         </div>
       </div>
       <button class="body-edit-btn" id="bodyEditBtn">수정</button>
@@ -3410,8 +3410,12 @@ const state = {
     pcPalette: ['#8B4513','#D2691E','#556B2F','#704214'],
     bodyGender: '남성',
     bodyAge: '30대',
-    bodyHeight: '175',
-    bodyWeight: '70',
+    // ─── 2026-12-06 KST · TJ 지시 ─── 키·몸무게 기본값 제거
+    //   이전: '175' / '70' — 키·몸무게를 입력하지 않은 회원(특히 여성)도 "키 175cm · 70kg"로 생성되어 체형이 본인과 다르게 나옴
+    //         (12/4 로그: 20대 여성 회원이 H=175 W=70 로 2회 생성 → 본인 입력 후 H=160 W=49)
+    //   변경: 입력 전에는 '—'. 서버에는 빈 값으로 보내 체형 수치를 지정하지 않음(얼굴 사진·성별·나이만 반영)
+    bodyHeight: '—',
+    bodyWeight: '—',
   },
 };
 
@@ -3921,6 +3925,7 @@ function saveTryonState(){
       bodyAge:    (document.getElementById('bodyAge')||{}).textContent || '',
       bodyHeight: (document.getElementById('bodyHeight')||{}).textContent || '',
       bodyWeight: (document.getElementById('bodyWeight')||{}).textContent || '',
+      bodyEdited: !!state.myBodyEdited,   // 2026-12-06 — 이 페이지에서 키·몸무게를 직접 입력했는지
       uploadedFaceDataUrl: state.uploadedFaceDataUrl || '',
     };
     Object.entries(state.slots).forEach(([k, s]) => {
@@ -3979,8 +3984,17 @@ function loadTryonState(){
     const setT = (id, v) => { const e = document.getElementById(id); if(e && v) e.textContent = v; };
     setT('bodyGender', snap.bodyGender);
     setT('bodyAge',    snap.bodyAge);
-    setT('bodyHeight', snap.bodyHeight);
-    setT('bodyWeight', snap.bodyWeight);
+    // 2026-12-06 KST · TJ 지시 — 예전에 저장된 가짜 기본값(175/70 한 쌍, 직접 입력 표시 없음)은 복원하지 않음
+    const _legacyDefault = !snap.bodyEdited && String(snap.bodyHeight||'').trim() === '175' && String(snap.bodyWeight||'').trim() === '70';
+    if(!_legacyDefault){
+      setT('bodyHeight', snap.bodyHeight);
+      setT('bodyWeight', snap.bodyWeight);
+      if(snap.fitTarget === 'my' || !snap.fitTarget){
+        if(parseFloat(snap.bodyHeight) > 0) state.myProfileSnapshot.bodyHeight = String(snap.bodyHeight).trim();
+        if(parseFloat(snap.bodyWeight) > 0) state.myProfileSnapshot.bodyWeight = String(snap.bodyWeight).trim();
+      }
+      if(snap.bodyEdited) state.myBodyEdited = true;
+    }
     // 얼굴 사진 복원
     if(snap.uploadedFaceDataUrl){
       state.uploadedFaceDataUrl = snap.uploadedFaceDataUrl;
@@ -4725,13 +4739,24 @@ function _tryonBuildPayload(){
   const snap = state.myProfileSnapshot || {};
 
   // 기본 사용자 정보
+  // 2026-12-06 KST · TJ 지시 — 키·몸무게는 숫자일 때만 전송. 화면에 보이는 값(이 페이지에서 고친 값 포함) 우선, 없으면 프로필 값, 둘 다 없으면 빈 값.
+  const _numOnly = (v) => { const sv = String(v == null ? '' : v).trim(); const n = parseFloat(sv); return (isFinite(n) && n > 0) ? sv : ''; };
   const userObj = {
     gender:   (user && user.gender)   || (snap.bodyGender === '여성' ? 'F' : 'M'),
     ageGroup: (user && user.ageGroup) || snap.bodyAge   || '30대',
-    height:   (user && user.height)   || snap.bodyHeight|| '',
-    weight:   (user && user.weight)   || snap.bodyWeight|| '',
+    height:   _numOnly(snap.bodyHeight) || _numOnly(user && user.height),
+    weight:   _numOnly(snap.bodyWeight) || _numOnly(user && user.weight),
     tier:     (user && user.plan)     || 'FREE',
   };
+  // 2026-12-06 KST · TJ 지시 — 썸바디 핏: 화면에 입력한 '그 사람'의 정보로 전송 (이전: 입력값이 쓰이지 않고 로그인한 회원 본인의 키·몸무게가 전송됨)
+  if(state.fitTarget === 'somebody'){
+    const _dt = (id) => String((document.getElementById(id) || {}).textContent || '').trim();
+    const _sg = _dt('bodyGender'), _sa = _dt('bodyAge');
+    if(_sg === '여성' || _sg === '남성') userObj.gender = (_sg === '여성') ? 'F' : 'M';
+    if(/^\d+대$/.test(_sa)) userObj.ageGroup = _sa;
+    userObj.height = _numOnly(_dt('bodyHeight'));
+    userObj.weight = _numOnly(_dt('bodyWeight'));
+  }
 
   // 퍼스널컬러 (localStorage)
   const pc = _tryonLoadPersonalColor(email);
@@ -5952,8 +5977,14 @@ function onTryonFaceFile(ev){
   ev.target.value = '';
   if(!file) return;
   const reader = new FileReader();
-  reader.onload = function(e){
-    const dataUrl = e.target.result;
+  reader.onload = async function(e){
+    // ─── 2026-12-06 KST · TJ 지시 ─── 원본 파일을 그대로 보내지 않고 바로 세워서(회전 정보 반영) 최대 1024px 로 정리
+    //   이전: 휴대폰 원본(회전 정보 포함 · 수 MB)을 그대로 전송 → 얼굴이 누운 채 전달되거나 전송이 무거워질 수 있었음
+    let dataUrl = e.target.result;
+    try{
+      const _norm = await _tryonResizeFaceDataUrl(dataUrl, 1024, 0.90);
+      if(_norm && String(_norm).startsWith('data:image/')) dataUrl = _norm;
+    }catch(_){}
     const circle = document.getElementById('faceCircle');
     if(circle){
       // 기존 face-ph 아이콘 제거하고 이미지로 교체
@@ -6017,6 +6048,14 @@ function saveBodyInfo(){
   // 썸바디 모드면 state에도 저장
   if(state.fitTarget === 'somebody'){
     state.somebodyProfile = { gender:g, age:a, height:h, weight:w };
+  }
+  // 2026-12-06 KST · TJ 지시 — 마이핏: 여기서 고친 키·몸무게가 실제 생성에 쓰이도록 반영 (이전: 화면 숫자만 바뀌고 생성에는 반영되지 않음)
+  if(state.fitTarget === 'my'){
+    if(g) state.myProfileSnapshot.bodyGender = g;
+    if(a) state.myProfileSnapshot.bodyAge = a;
+    if(h) state.myProfileSnapshot.bodyHeight = h;
+    if(w) state.myProfileSnapshot.bodyWeight = w;
+    if(h || w) state.myBodyEdited = true;
   }
   // 폼 닫기
   const form = document.getElementById('bodyEditForm');
@@ -6171,6 +6210,13 @@ async function loadMyProfileFace(){
     //   → 서버로 얼굴 이미지 안 넘어감 → Gemini가 임의 얼굴 생성
     // 수정: codistyle.html 패턴과 동일하게 resize해서 data URL로 변환
     let faceDataUrl = faceSrc;
+    // 2026-12-06 KST · TJ 지시 — 원본 dataURL(회전 정보 포함 · 대용량)도 같은 방식으로 정리. 작은 사진(약 300KB 미만)은 이미 정리된 것이라 그대로 둠
+    if(faceSrc.startsWith('data:') && faceSrc.length > 400000){
+      try{
+        const _n2 = await _tryonResizeFaceDataUrl(faceSrc, 1024, 0.90);
+        if(_n2 && String(_n2).startsWith('data:image/')) faceDataUrl = _n2;
+      }catch(_){}
+    }
     if(!faceSrc.startsWith('data:')){
       try{
         faceDataUrl = await _tryonResizeFaceDataUrl(faceSrc, 1024, 0.90);
@@ -6236,8 +6282,10 @@ async function loadMyProfileBodyInfo(){
 
     const gender = _gMap(user.gender) || state.myProfileSnapshot.bodyGender;
     const age    = _aMap(user.ageGroup || user.age) || state.myProfileSnapshot.bodyAge;
-    const height = String(user.height || '').trim() || state.myProfileSnapshot.bodyHeight;
-    const weight = String(user.weight || '').trim() || state.myProfileSnapshot.bodyWeight;
+    // 2026-12-06 KST · TJ 지시 — 이 페이지에서 직접 고친 값이 있으면 그 값 유지, 없으면 프로필 값, 둘 다 없으면 '—'
+    const _snapH = state.myProfileSnapshot.bodyHeight, _snapW = state.myProfileSnapshot.bodyWeight;
+    const height = (state.myBodyEdited && parseFloat(_snapH) > 0) ? _snapH : (String(user.height || '').trim() || _snapH);
+    const weight = (state.myBodyEdited && parseFloat(_snapW) > 0) ? _snapW : (String(user.weight || '').trim() || _snapW);
 
     // myProfileSnapshot 업데이트 (복원용)
     state.myProfileSnapshot.bodyGender = gender;
