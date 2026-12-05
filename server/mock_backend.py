@@ -2770,6 +2770,41 @@ def _data_url_to_bytes(data_url: str) -> Tuple[str, bytes]:
     return mime, base64.b64decode(b64)
 
 
+# ─── 2026-12-06 KST · TJ 지시 ─── 회원 사진·옷 사진이 "이상하게 변함" 점검 — 사진 방향 바로 세우기
+#   휴대폰(특히 아이폰) 사진은 픽셀은 눕혀 저장하고 "돌려서 보여라"는 회전 정보(EXIF Orientation)만 붙이는 경우가 많다.
+#   이미지 생성 모델은 이 회전 정보를 따르지 않을 수 있어, 얼굴·옷이 옆으로 누운 채 전달되면 얼굴이 달라지거나 옷이 엉뚱하게 그려진다.
+#   → 모델에 보내기 직전에 회전 정보대로 실제 픽셀을 돌려 놓는다.
+#   · 회전 정보가 없거나 정방향(1)이면 원본을 그대로 반환 (재압축 없음 — 화질 변화 없음)
+#   · 실패(열 수 없는 형식 등)해도 원본 그대로 반환 — 생성 흐름을 막지 않음
+def _sm_fix_orientation(mime, raw):
+    try:
+        if not raw or len(raw) < 64:
+            return mime, raw
+        from PIL import Image as _OImg, ImageOps as _OOps
+        im = _OImg.open(io.BytesIO(raw))
+        try:
+            ori = int((im.getexif() or {}).get(0x0112, 1) or 1)
+        except Exception:
+            ori = 1
+        if ori < 2 or ori > 8:
+            return mime, raw
+        fixed = _OOps.exif_transpose(im)
+        out = io.BytesIO()
+        if (im.format or "").upper() == "PNG" or fixed.mode in ("RGBA", "LA", "P"):
+            fixed.save(out, "PNG")
+            new_mime = "image/png"
+        else:
+            if fixed.mode != "RGB":
+                fixed = fixed.convert("RGB")
+            fixed.save(out, "JPEG", quality=95)
+            new_mime = "image/jpeg"
+        print(f"[SM-ORIENT] 회전 정보 {ori} → 바로 세움 ({im.size[0]}x{im.size[1]} → {fixed.size[0]}x{fixed.size[1]})", flush=True)
+        return new_mime, out.getvalue()
+    except Exception as _oe:
+        print(f"[SM-ORIENT] 건너뜀: {type(_oe).__name__}: {str(_oe)[:80]}", flush=True)
+        return mime, raw
+
+
 def _korean_to_en_age(age_group: str) -> str:
     # 가입 페이지 값: 10s/20s/30s/40s/50s/60p
     mapping = {
@@ -4097,6 +4132,11 @@ def _ai_styling_via_gemini(
            if (isinstance(meta, dict) and meta.get('pc_avoid_override')) else "")
     )
 
+    # 2026-12-06 KST · TJ 지시 — 참조 사진 방향 바로 세우기 (회전 정보가 없으면 원본 그대로)
+    try:
+        ref_images = [(_lb,) + tuple(_sm_fix_orientation(_mm, _rw)) for _lb, _mm, _rw in ref_images]
+    except Exception:
+        pass
     # ── 이미지 파트 구성: 얼굴 → 선택코디(style_ref) → 상의 → 하의 순서 ──
     face_parts = [(mime, raw) for label, mime, raw in ref_images if label == "face"]
     style_ref_parts = [(mime, raw) for label, mime, raw in ref_images if label == "style_ref"]
@@ -9227,6 +9267,15 @@ def tryon_generate():
         if not face_bytes and fit_target == _TRYON_FIT_MY:
             # 마이핏인데 얼굴 없으면 경고만 (계속 진행, 모델 얼굴로 대체됨)
             print("[TRYON-WARN] fit=my but faceImage is missing → will use generic face", flush=True)
+
+    # 2026-12-06 KST · TJ 지시 — 얼굴·옷 사진 방향 바로 세우기 (트라이온 · AI옷장 공통. 회전 정보가 없으면 원본 그대로)
+    try:
+        for _ok in list(images_map.keys()):
+            images_map[_ok] = _sm_fix_orientation(*images_map[_ok])
+        if face_bytes:
+            face_mime, face_bytes = _sm_fix_orientation(face_mime, face_bytes)
+    except Exception:
+        pass
 
     # ════════════════════════════════════════════════════════════════════
     # ─── 2026-04-23 16:00 KST [TJ 지시 — 병렬 처리] ────────────────────
